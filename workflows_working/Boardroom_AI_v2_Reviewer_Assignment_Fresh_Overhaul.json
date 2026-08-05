@@ -1,0 +1,822 @@
+{
+  "name": "Boardroom AI v2 \u2014 Reviewer Assignment \u2014 Fresh Overhaul",
+  "nodes": [
+    {
+      "id": "98a15526-49f4-426d-ba6e-0e9489b1148f",
+      "name": "01A Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -1780,
+        -100
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "c220f6c1-419d-453b-8ecb-3a3066d640a4",
+      "name": "01B Assignment Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -1780,
+        100
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 10
+            }
+          ]
+        }
+      },
+      "disabled": true
+    },
+    {
+      "id": "e4564231-d66d-419e-abfb-790f30cbc386",
+      "name": "02 Set Assignment Configuration",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -1560,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d06eeb51-ec0e-4912-a7df-27bc17f8ad68",
+              "name": "maximum_cases_per_run",
+              "value": 100,
+              "type": "number"
+            },
+            {
+              "id": "b5373d97-f249-4311-a0b6-05cb9ffda721",
+              "name": "allow_generalist_fallback",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "14081569-1588-406b-bb05-3f12e1af1200",
+              "name": "critical_priority_weight",
+              "value": 1000,
+              "type": "number"
+            },
+            {
+              "id": "b29987fb-5790-49fc-a2a5-783b37a878d7",
+              "name": "high_priority_weight",
+              "value": 500,
+              "type": "number"
+            },
+            {
+              "id": "9b6bfcc4-a8d6-4da8-a8a5-7816a1202716",
+              "name": "normal_priority_weight",
+              "value": 100,
+              "type": "number"
+            },
+            {
+              "id": "2db70b9e-83c0-4168-9055-afd7e194457a",
+              "name": "assignment_started_at",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "73074d24-c6b9-4503-a63c-da8012c1049a",
+      "name": "03 Fetch Unassigned Review Cases",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -1320,
+        -120
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n    review_id::text AS review_id,\n    request_id,\n    conversation_id,\n    query_text,\n    candidate_answer,\n    review_reason,\n    priority,\n    source_event_type,\n    created_at,\n    updated_at,\n    COALESCE(\n        NULLIF(source_event_type, ''),\n        NULLIF(channel, ''),\n        'general'\n    ) AS inferred_domain\nFROM boardroom.review_queue\nWHERE review_status = 'pending'\n  AND COALESCE(assigned_reviewer, '') = ''\nORDER BY\n    CASE priority\n        WHEN 'critical' THEN 1\n        WHEN 'high' THEN 2\n        WHEN 'normal' THEN 3\n        WHEN 'low' THEN 4\n        ELSE 5\n    END,\n    created_at ASC\nLIMIT $1::INTEGER;",
+        "options": {
+          "queryReplacement": "={{ [Number($json.maximum_cases_per_run)] }}"
+        }
+      }
+    },
+    {
+      "id": "2e4c6369-6d10-4e75-bf50-0e2660ee006f",
+      "name": "04 Fetch Available Reviewers",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -1320,
+        180
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n    r.reviewer_id::text AS reviewer_id,\n    r.reviewer_name,\n    r.display_name,\n    r.telegram_chat_id,\n    r.review_domains,\n    r.maximum_open_cases,\n    COALESCE(w.open_cases,0)::INTEGER AS open_cases,\n    COALESCE(w.critical_open_cases,0)::INTEGER AS critical_open_cases,\n    COALESCE(w.high_open_cases,0)::INTEGER AS high_open_cases,\n    COALESCE(w.at_capacity,FALSE) AS at_capacity\nFROM boardroom.reviewers r\nLEFT JOIN boardroom.reviewer_workload w\n    ON w.reviewer_id = r.reviewer_id\nWHERE r.is_active = TRUE\nORDER BY\n    COALESCE(w.at_capacity,FALSE) ASC,\n    COALESCE(w.open_cases,0) ASC,\n    r.display_name ASC;",
+        "options": {}
+      }
+    },
+    {
+      "id": "43b93765-16ec-4cbd-b8cb-c009afb99fde",
+      "name": "05A Aggregate Review Cases",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        -1080,
+        -120
+      ],
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "review_cases",
+        "options": {}
+      }
+    },
+    {
+      "id": "2b5bea8d-7ba5-4523-8abc-ecc22bcb9039",
+      "name": "05B Aggregate Reviewers",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        -1080,
+        180
+      ],
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "reviewers",
+        "options": {}
+      }
+    },
+    {
+      "id": "6c8a859d-ee72-4aed-a23b-3950f664057b",
+      "name": "06 Merge Cases and Reviewers",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        -840,
+        20
+      ],
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      }
+    },
+    {
+      "id": "6c75920d-30ff-470a-a9de-d09144ddd774",
+      "name": "07 Attach Assignment Rules",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -600,
+        20
+      ],
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "49d32123-4a16-4f64-963a-7ac3ed083219",
+              "name": "review_cases",
+              "value": "={{ $json.review_cases || [] }}",
+              "type": "array"
+            },
+            {
+              "id": "267f57d5-5b51-4c35-9dea-08a7374e5eb3",
+              "name": "reviewers",
+              "value": "={{ $json.reviewers || [] }}",
+              "type": "array"
+            },
+            {
+              "id": "3907b393-ecb3-4287-96aa-46df1d0b23ce",
+              "name": "allow_generalist_fallback",
+              "value": "={{ $('02 Set Assignment Configuration').first().json.allow_generalist_fallback }}",
+              "type": "boolean"
+            },
+            {
+              "id": "cfb099f5-419d-48be-b737-c00f22c55583",
+              "name": "critical_priority_weight",
+              "value": "={{ $('02 Set Assignment Configuration').first().json.critical_priority_weight }}",
+              "type": "number"
+            },
+            {
+              "id": "7267affd-5b86-4d5b-9163-85efc62bde8d",
+              "name": "high_priority_weight",
+              "value": "={{ $('02 Set Assignment Configuration').first().json.high_priority_weight }}",
+              "type": "number"
+            },
+            {
+              "id": "6c2ca129-3552-43a3-8dfb-907dcfd8ab7e",
+              "name": "normal_priority_weight",
+              "value": "={{ $('02 Set Assignment Configuration').first().json.normal_priority_weight }}",
+              "type": "number"
+            },
+            {
+              "id": "5751317d-1fe4-4002-83ae-ccbbdc55ce94",
+              "name": "assignment_started_at",
+              "value": "={{ $('02 Set Assignment Configuration').first().json.assignment_started_at }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "23bf41d2-db48-463d-9a1b-20b0978ace71",
+      "name": "08 Select Reviewers",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -360,
+        20
+      ],
+      "parameters": {
+        "language": "python",
+        "pythonCode": "data = _items[0][\"json\"]\n\ncases = data.get(\"review_cases\") or []\nreviewers = data.get(\"reviewers\") or []\nallow_generalist = bool(data.get(\"allow_generalist_fallback\", True))\n\npriority_weight = {\n    \"critical\": float(data.get(\"critical_priority_weight\") or 1000),\n    \"high\": float(data.get(\"high_priority_weight\") or 500),\n    \"normal\": float(data.get(\"normal_priority_weight\") or 100),\n    \"low\": 10.0\n}\n\ndef as_list(value):\n    return value if isinstance(value, list) else []\n\ndef clean(value):\n    if value is None:\n        return \"\"\n    return str(value).strip()\n\n# Maintain a mutable workload snapshot so one run does not overload a reviewer.\nreviewer_state = []\nfor reviewer in reviewers:\n    if not isinstance(reviewer, dict):\n        continue\n\n    domains = reviewer.get(\"review_domains\")\n    if not isinstance(domains, list):\n        domains = []\n\n    reviewer_state.append({\n        **reviewer,\n        \"domains_normalized\": [clean(x).lower() for x in domains],\n        \"working_open_cases\": int(reviewer.get(\"open_cases\") or 0)\n    })\n\nassignments = []\nunassigned = []\n\nfor case in cases:\n    if not isinstance(case, dict):\n        continue\n\n    domain = clean(case.get(\"inferred_domain\")).lower() or \"general\"\n    priority = clean(case.get(\"priority\")).lower() or \"normal\"\n\n    candidates = []\n\n    for reviewer in reviewer_state:\n        max_cases = int(reviewer.get(\"maximum_open_cases\") or 0)\n        open_cases = int(reviewer.get(\"working_open_cases\") or 0)\n\n        if max_cases <= 0 or open_cases >= max_cases:\n            continue\n\n        domains = reviewer.get(\"domains_normalized\") or []\n        exact_match = domain in domains\n        generalist_match = \"general\" in domains or \"*\" in domains\n\n        if not exact_match and not (allow_generalist and generalist_match):\n            continue\n\n        capacity_ratio = open_cases / max_cases if max_cases else 1.0\n        domain_bonus = 100 if exact_match else 25\n        score = (\n            priority_weight.get(priority, 100)\n            + domain_bonus\n            - (capacity_ratio * 100)\n            - open_cases\n        )\n\n        candidates.append({\n            \"reviewer\": reviewer,\n            \"score\": round(score, 4),\n            \"match_type\": \"exact_domain\" if exact_match else \"generalist\"\n        })\n\n    candidates.sort(\n        key=lambda x: (\n            -x[\"score\"],\n            int(x[\"reviewer\"].get(\"working_open_cases\") or 0),\n            clean(x[\"reviewer\"].get(\"display_name\"))\n        )\n    )\n\n    if not candidates:\n        unassigned.append({\n            \"review_id\": clean(case.get(\"review_id\")),\n            \"request_id\": clean(case.get(\"request_id\")),\n            \"priority\": priority,\n            \"inferred_domain\": domain,\n            \"reason\": \"no_qualified_reviewer_with_capacity\"\n        })\n        continue\n\n    selected = candidates[0]\n    selected_reviewer = selected[\"reviewer\"]\n    selected_reviewer[\"working_open_cases\"] = int(\n        selected_reviewer.get(\"working_open_cases\") or 0\n    ) + 1\n\n    assignments.append({\n        \"review_id\": clean(case.get(\"review_id\")),\n        \"request_id\": clean(case.get(\"request_id\")),\n        \"conversation_id\": clean(case.get(\"conversation_id\")),\n        \"priority\": priority,\n        \"inferred_domain\": domain,\n        \"reviewer_id\": clean(selected_reviewer.get(\"reviewer_id\")),\n        \"reviewer_name\": clean(selected_reviewer.get(\"reviewer_name\")),\n        \"reviewer_display_name\": clean(selected_reviewer.get(\"display_name\")),\n        \"reviewer_chat_id\": clean(selected_reviewer.get(\"telegram_chat_id\")),\n        \"match_type\": selected[\"match_type\"],\n        \"assignment_score\": selected[\"score\"],\n        \"open_cases_before\": int(selected_reviewer[\"working_open_cases\"]) - 1,\n        \"open_cases_after\": int(selected_reviewer[\"working_open_cases\"]),\n        \"maximum_open_cases\": int(selected_reviewer.get(\"maximum_open_cases\") or 0)\n    })\n\nreturn [{\n    \"json\": {\n        \"assignments\": assignments,\n        \"unassigned_cases\": unassigned,\n        \"assignment_count\": len(assignments),\n        \"unassigned_count\": len(unassigned),\n        \"reviewer_count\": len(reviewer_state),\n        \"case_count\": len(cases)\n    }\n}]",
+        "mode": "runOnceForAllItems"
+      }
+    },
+    {
+      "id": "3ada9e59-2258-4bc1-b35e-cb7f0598c97c",
+      "name": "09 Split Assignments",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        -120,
+        -80
+      ],
+      "parameters": {
+        "fieldToSplitOut": "assignments",
+        "options": {}
+      }
+    },
+    {
+      "id": "9bfe1307-919c-418b-bbc3-28039cbb0f19",
+      "name": "10 Assign Review Case",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        120,
+        -80
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE boardroom.review_queue\nSET\n    assigned_reviewer = $2,\n    review_status = 'assigned',\n    assigned_at = NOW(),\n    updated_at = NOW()\nWHERE review_id = $1::uuid\n  AND review_status = 'pending'\n  AND COALESCE(assigned_reviewer,'') = ''\nRETURNING\n    review_id::text AS review_id,\n    request_id,\n    conversation_id,\n    priority,\n    assigned_reviewer,\n    review_status,\n    assigned_at,\n    updated_at;",
+        "options": {
+          "queryReplacement": "={{ [String($json.review_id),String($json.reviewer_name)] }}"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "c449394e-df1f-4329-840c-c3a1172cd1fe",
+      "name": "11 Restore Assignment Decision",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        360,
+        -80
+      ],
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ee9947b2-f7a7-4bc0-86f0-e49f70d18eec",
+              "name": "review_id",
+              "value": "={{ $json.review_id || $('09 Split Assignments').item.json.review_id }}",
+              "type": "string"
+            },
+            {
+              "id": "34c6e247-98f8-40c9-91ff-1f20ff60b6ab",
+              "name": "request_id",
+              "value": "={{ $json.request_id || $('09 Split Assignments').item.json.request_id }}",
+              "type": "string"
+            },
+            {
+              "id": "7f506052-d3d3-4dac-b634-8e71475518d7",
+              "name": "conversation_id",
+              "value": "={{ $json.conversation_id || $('09 Split Assignments').item.json.conversation_id }}",
+              "type": "string"
+            },
+            {
+              "id": "2dbb3f01-5f09-4a0f-ae2c-8935bcd38b16",
+              "name": "priority",
+              "value": "={{ $json.priority || $('09 Split Assignments').item.json.priority }}",
+              "type": "string"
+            },
+            {
+              "id": "9140a7ef-4b69-4a25-82ac-eea8a4e4e874",
+              "name": "inferred_domain",
+              "value": "={{ $('09 Split Assignments').item.json.inferred_domain }}",
+              "type": "string"
+            },
+            {
+              "id": "ac4addf2-6386-42a4-ab57-82884dccc89b",
+              "name": "reviewer_id",
+              "value": "={{ $('09 Split Assignments').item.json.reviewer_id }}",
+              "type": "string"
+            },
+            {
+              "id": "2946ae88-b67d-4d09-b51d-bd6553f7558c",
+              "name": "reviewer_name",
+              "value": "={{ $('09 Split Assignments').item.json.reviewer_name }}",
+              "type": "string"
+            },
+            {
+              "id": "8bdde602-7a62-4690-8b18-21096f711a89",
+              "name": "reviewer_display_name",
+              "value": "={{ $('09 Split Assignments').item.json.reviewer_display_name }}",
+              "type": "string"
+            },
+            {
+              "id": "0e34f8ec-bf83-4d1b-8e0c-ff3876a7044b",
+              "name": "reviewer_chat_id",
+              "value": "={{ $('09 Split Assignments').item.json.reviewer_chat_id }}",
+              "type": "string"
+            },
+            {
+              "id": "3a1b3cbd-5dd7-4367-b58d-6d644e2e88a0",
+              "name": "match_type",
+              "value": "={{ $('09 Split Assignments').item.json.match_type }}",
+              "type": "string"
+            },
+            {
+              "id": "58ff679a-53e1-4011-ae6b-01a960731213",
+              "name": "assignment_score",
+              "value": "={{ $('09 Split Assignments').item.json.assignment_score }}",
+              "type": "number"
+            },
+            {
+              "id": "2f5dd91c-4c64-4008-81fb-89d059fcd40a",
+              "name": "open_cases_before",
+              "value": "={{ $('09 Split Assignments').item.json.open_cases_before }}",
+              "type": "number"
+            },
+            {
+              "id": "264add60-7eb8-4781-abe6-8df593cfe834",
+              "name": "open_cases_after",
+              "value": "={{ $('09 Split Assignments').item.json.open_cases_after }}",
+              "type": "number"
+            },
+            {
+              "id": "acdda552-0e50-4a82-9ab8-d7d69b45269e",
+              "name": "maximum_open_cases",
+              "value": "={{ $('09 Split Assignments').item.json.maximum_open_cases }}",
+              "type": "number"
+            },
+            {
+              "id": "8aa1f913-e5a5-4b99-9d43-3c4e44e30931",
+              "name": "assignment_success",
+              "value": "={{ Boolean($json.review_id) }}",
+              "type": "boolean"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "f9c4e452-b1f3-41da-92c9-d99778650dc8",
+      "name": "12 Record Reviewer Assignment Audit",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        600,
+        -80
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO audit.reviewer_assignment_events (\n    workflow_execution_id,\n    review_id,\n    request_id,\n    conversation_id,\n    priority,\n    inferred_domain,\n    reviewer_id,\n    reviewer_name,\n    match_type,\n    assignment_score,\n    open_cases_before,\n    open_cases_after,\n    maximum_open_cases,\n    assignment_success,\n    created_at\n)\nVALUES (\n    $1,$2::uuid,$3,$4,$5,$6,$7::uuid,$8,$9,$10,$11,$12,$13,$14,NOW()\n)\nRETURNING\n    reviewer_assignment_event_id::text AS reviewer_assignment_event_id,\n    review_id::text AS review_id,\n    request_id,\n    reviewer_name,\n    assignment_success;",
+        "options": {
+          "queryReplacement": "={{ [String($execution.id),String($json.review_id),String($json.request_id),String($json.conversation_id),String($json.priority),String($json.inferred_domain),String($json.reviewer_id),String($json.reviewer_name),String($json.match_type),Number($json.assignment_score),Number($json.open_cases_before),Number($json.open_cases_after),Number($json.maximum_open_cases),Boolean($json.assignment_success)] }}"
+        }
+      }
+    },
+    {
+      "id": "ca2fed33-6932-4e82-b5c9-f0f138f62aee",
+      "name": "13 Aggregate Assignment Results",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        840,
+        -80
+      ],
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "assignment_results",
+        "options": {}
+      }
+    },
+    {
+      "id": "0318e878-9ecc-418f-9ec6-40123ab51953",
+      "name": "14 Restore Unassigned Cases",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1080,
+        -80
+      ],
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "635dcde3-1599-4dd9-b6bf-c5a9fe51249a",
+              "name": "assignment_results",
+              "value": "={{ $json.assignment_results || [] }}",
+              "type": "array"
+            },
+            {
+              "id": "2f43a3cc-0dba-49fa-b12f-df9c04b96cc0",
+              "name": "unassigned_cases",
+              "value": "={{ $('08 Select Reviewers').first().json.unassigned_cases || [] }}",
+              "type": "array"
+            },
+            {
+              "id": "2a6195ec-4304-4208-9753-ca81e32ee9f5",
+              "name": "case_count",
+              "value": "={{ $('08 Select Reviewers').first().json.case_count }}",
+              "type": "number"
+            },
+            {
+              "id": "8b638c97-7186-439c-97f9-38f0da7699b9",
+              "name": "reviewer_count",
+              "value": "={{ $('08 Select Reviewers').first().json.reviewer_count }}",
+              "type": "number"
+            },
+            {
+              "id": "991060a2-bf3d-403d-89d7-cc9dda6790c1",
+              "name": "assignment_started_at",
+              "value": "={{ $('02 Set Assignment Configuration').first().json.assignment_started_at }}",
+              "type": "string"
+            },
+            {
+              "id": "f781a1fb-5b7a-4ad3-befb-76dba02ce2ec",
+              "name": "assignment_completed_at",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "a926d77b-9899-424b-b3a5-e27c9bc5f651",
+      "name": "15 Build Assignment Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        -80
+      ],
+      "parameters": {
+        "language": "python",
+        "pythonCode": "data = _items[0][\"json\"]\n\nresults = data.get(\"assignment_results\") or []\nunassigned = data.get(\"unassigned_cases\") or []\n\nsuccessful = 0\nfailed = 0\n\nfor result in results:\n    if not isinstance(result, dict):\n        continue\n    if result.get(\"assignment_success\"):\n        successful += 1\n    else:\n        failed += 1\n\nstatus = \"completed\"\nif failed or unassigned:\n    status = \"completed_with_unassigned\"\n\nreturn [{\n    \"json\": {\n        **data,\n        \"success\": failed == 0,\n        \"status\": status,\n        \"assigned_count\": successful,\n        \"failed_assignment_count\": failed,\n        \"unassigned_count\": len(unassigned),\n        \"cases_processed\": int(data.get(\"case_count\") or 0),\n        \"reviewers_considered\": int(data.get(\"reviewer_count\") or 0)\n    }\n}]",
+        "mode": "runOnceForAllItems"
+      }
+    },
+    {
+      "id": "d455d7aa-71f6-468d-b740-79c7301cbced",
+      "name": "16 Record Assignment Run Audit",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1560,
+        -80
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO audit.reviewer_assignment_runs (\n    workflow_execution_id,\n    status,\n    cases_processed,\n    reviewers_considered,\n    assigned_count,\n    failed_assignment_count,\n    unassigned_count,\n    unassigned_cases,\n    started_at,\n    completed_at\n)\nVALUES (\n    $1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9::timestamptz,$10::timestamptz\n)\nRETURNING reviewer_assignment_run_id::text AS reviewer_assignment_run_id;",
+        "options": {
+          "queryReplacement": "={{ [String($execution.id),String($json.status),Number($json.cases_processed),Number($json.reviewers_considered),Number($json.assigned_count),Number($json.failed_assignment_count),Number($json.unassigned_count),JSON.stringify($json.unassigned_cases || []),String($json.assignment_started_at),String($json.assignment_completed_at)] }}"
+        }
+      }
+    },
+    {
+      "id": "501fbab9-51dc-41bf-bdaa-79eaa8c0ebb2",
+      "name": "17 Return Assignment Result",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1800,
+        -80
+      ],
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "b617a6da-8544-420c-af16-028dc7774bb7",
+              "name": "success",
+              "value": "={{ $('15 Build Assignment Summary').first().json.success }}",
+              "type": "boolean"
+            },
+            {
+              "id": "05f0cc74-a412-444d-9b69-5de71cca9783",
+              "name": "status",
+              "value": "={{ $('15 Build Assignment Summary').first().json.status }}",
+              "type": "string"
+            },
+            {
+              "id": "f2d0d42c-5e60-470a-92ed-305cac592638",
+              "name": "cases_processed",
+              "value": "={{ $('15 Build Assignment Summary').first().json.cases_processed }}",
+              "type": "number"
+            },
+            {
+              "id": "ca83f1d7-3c28-4291-aaed-905ca62efa5e",
+              "name": "reviewers_considered",
+              "value": "={{ $('15 Build Assignment Summary').first().json.reviewers_considered }}",
+              "type": "number"
+            },
+            {
+              "id": "2103698e-4597-4c52-96e0-097d5d1f5d36",
+              "name": "assigned_count",
+              "value": "={{ $('15 Build Assignment Summary').first().json.assigned_count }}",
+              "type": "number"
+            },
+            {
+              "id": "80cd4c35-6ff4-48ee-b460-bdaf20ae12ff",
+              "name": "failed_assignment_count",
+              "value": "={{ $('15 Build Assignment Summary').first().json.failed_assignment_count }}",
+              "type": "number"
+            },
+            {
+              "id": "39f599b8-ffc7-4450-8187-3a5b9b62e139",
+              "name": "unassigned_count",
+              "value": "={{ $('15 Build Assignment Summary').first().json.unassigned_count }}",
+              "type": "number"
+            },
+            {
+              "id": "ba32d864-218d-400c-981f-25e99027754a",
+              "name": "assignment_results",
+              "value": "={{ $('15 Build Assignment Summary').first().json.assignment_results }}",
+              "type": "array"
+            },
+            {
+              "id": "ce722fdc-386d-4429-b74a-108df557ee91",
+              "name": "unassigned_cases",
+              "value": "={{ $('15 Build Assignment Summary').first().json.unassigned_cases }}",
+              "type": "array"
+            },
+            {
+              "id": "06fe8845-543c-45eb-9018-c07ffdd13ec5",
+              "name": "reviewer_assignment_run_id",
+              "value": "={{ $json.reviewer_assignment_run_id }}",
+              "type": "string"
+            },
+            {
+              "id": "88a2cfec-1a4d-4f30-8700-79fbbd77c8d5",
+              "name": "completed_at",
+              "value": "={{ $('15 Build Assignment Summary').first().json.assignment_completed_at }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "9f6f118f-3b37-4b8d-9785-2a4b4cfba6f3",
+      "name": "IMPORTANT \u2014 Configure After Import",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -1800,
+        -720
+      ],
+      "parameters": {
+        "content": "## Automatic Reviewer Assignment \u2014 Fresh Overhaul\n\nAfter importing:\n1. Run the SQL file first.\n2. Select Postgres credential on Nodes 03, 04, 10, 12 and 16.\n3. Add reviewers and domains to boardroom.reviewers.\n4. Domains are matched against source_event_type/channel fallback.\n5. Reviewers at capacity are excluded.\n6. Exact-domain matches outrank generalists.\n7. The workflow mutates workload during each run to avoid over-assignment.\n8. Default schedule: every 10 minutes.",
+        "height": 430,
+        "width": 660
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "01A Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "02 Set Assignment Configuration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "01B Assignment Schedule": {
+      "main": [
+        [
+          {
+            "node": "02 Set Assignment Configuration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "02 Set Assignment Configuration": {
+      "main": [
+        [
+          {
+            "node": "03 Fetch Unassigned Review Cases",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "04 Fetch Available Reviewers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "03 Fetch Unassigned Review Cases": {
+      "main": [
+        [
+          {
+            "node": "05A Aggregate Review Cases",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "04 Fetch Available Reviewers": {
+      "main": [
+        [
+          {
+            "node": "05B Aggregate Reviewers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "05A Aggregate Review Cases": {
+      "main": [
+        [
+          {
+            "node": "06 Merge Cases and Reviewers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "05B Aggregate Reviewers": {
+      "main": [
+        [
+          {
+            "node": "06 Merge Cases and Reviewers",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "06 Merge Cases and Reviewers": {
+      "main": [
+        [
+          {
+            "node": "07 Attach Assignment Rules",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "07 Attach Assignment Rules": {
+      "main": [
+        [
+          {
+            "node": "08 Select Reviewers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "08 Select Reviewers": {
+      "main": [
+        [
+          {
+            "node": "09 Split Assignments",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "09 Split Assignments": {
+      "main": [
+        [
+          {
+            "node": "10 Assign Review Case",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "10 Assign Review Case": {
+      "main": [
+        [
+          {
+            "node": "11 Restore Assignment Decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "11 Restore Assignment Decision": {
+      "main": [
+        [
+          {
+            "node": "12 Record Reviewer Assignment Audit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "12 Record Reviewer Assignment Audit": {
+      "main": [
+        [
+          {
+            "node": "13 Aggregate Assignment Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "13 Aggregate Assignment Results": {
+      "main": [
+        [
+          {
+            "node": "14 Restore Unassigned Cases",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "14 Restore Unassigned Cases": {
+      "main": [
+        [
+          {
+            "node": "15 Build Assignment Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "15 Build Assignment Summary": {
+      "main": [
+        [
+          {
+            "node": "16 Record Assignment Run Audit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "16 Record Assignment Run Audit": {
+      "main": [
+        [
+          {
+            "node": "17 Return Assignment Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "versionId": "d8b19c1e-9849-47da-8c08-1d7b5bb574b0",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

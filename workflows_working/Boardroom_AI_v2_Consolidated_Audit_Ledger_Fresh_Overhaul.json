@@ -1,0 +1,852 @@
+{
+  "name": "Boardroom AI v2 \u2014 Consolidated Audit Ledger \u2014 Fresh Overhaul",
+  "nodes": [
+    {
+      "id": "37144a6c-ef4e-4f46-9b21-5522c9c4a5ba",
+      "name": "01A Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -1760,
+        -100
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "33dd5a3f-0837-4f41-a3ce-ee9fce11121a",
+      "name": "01B Audit Consolidation Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -1760,
+        100
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 15
+            }
+          ]
+        }
+      },
+      "disabled": true
+    },
+    {
+      "id": "e47ab1c4-4754-4d67-ba65-fd7344778f18",
+      "name": "02 Set Consolidation Configuration",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -1540,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "7bfc1f2d-2d6c-4abf-8468-73f26b4eebf6",
+              "name": "lookback_hours",
+              "value": 48,
+              "type": "number"
+            },
+            {
+              "id": "12d1fffd-1267-4b05-ad6f-dd23fba65b66",
+              "name": "maximum_events_per_source",
+              "value": 500,
+              "type": "number"
+            },
+            {
+              "id": "14b26b88-6f6e-4287-8e50-8b93330a4178",
+              "name": "rebuild_existing_events",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "808af133-d2b7-455e-8338-80381a0a17e7",
+              "name": "consolidation_started_at",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "b83491ee-6cf8-46e7-8138-7970d818c2c5",
+      "name": "03A Fetch Ingestion Events",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -1300,
+        -640
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n    ingestion_event_id::text AS source_event_id,\n    COALESCE(upload_request_id, ingestion_event_id::text) AS correlation_id,\n    COALESCE(document_id::text, '') AS entity_id,\n    'document' AS entity_type,\n    'document_ingestion' AS event_type,\n    COALESCE(status, 'unknown') AS event_status,\n    COALESCE(document_name, '') AS event_title,\n    jsonb_build_object(\n        'document_id', document_id,\n        'document_name', document_name,\n        'document_category', document_category,\n        'document_version', document_version,\n        'source_type', source_type,\n        'source_uri', source_uri,\n        'chunk_count', chunk_count,\n        'vector_count', vector_count,\n        'failure_reason', failure_reason\n    ) AS event_payload,\n    created_at AS event_created_at\nFROM audit.document_ingestion_events\nWHERE created_at >= NOW() - ($1::INTEGER * INTERVAL '1 hour')\nORDER BY created_at\nLIMIT $2::INTEGER",
+        "options": {
+          "queryReplacement": "={{ [Number($('02 Set Consolidation Configuration').first().json.lookback_hours),Number($('02 Set Consolidation Configuration').first().json.maximum_events_per_source)] }}"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "b014866b-115b-4d47-8b4e-ace367785863",
+      "name": "03B Fetch Retrieval Events",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -1300,
+        -480
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n    knowledge_retrieval_event_id::text AS source_event_id,\n    COALESCE(request_id, knowledge_retrieval_event_id::text) AS correlation_id,\n    COALESCE(conversation_id, '') AS entity_id,\n    'conversation' AS entity_type,\n    'knowledge_retrieval' AS event_type,\n    COALESCE(retrieval_status, 'unknown') AS event_status,\n    LEFT(COALESCE(query_text, 'Knowledge retrieval'), 180) AS event_title,\n    jsonb_build_object(\n        'query_text', query_text,\n        'evidence_count', evidence_count,\n        'source_count', source_count,\n        'access_level', access_level,\n        'document_category', document_category,\n        'minimum_score', minimum_score,\n        'top_k', top_k\n    ) AS event_payload,\n    created_at AS event_created_at\nFROM audit.knowledge_retrieval_events\nWHERE created_at >= NOW() - ($1::INTEGER * INTERVAL '1 hour')\nORDER BY created_at\nLIMIT $2::INTEGER",
+        "options": {
+          "queryReplacement": "={{ [Number($('02 Set Consolidation Configuration').first().json.lookback_hours),Number($('02 Set Consolidation Configuration').first().json.maximum_events_per_source)] }}"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "70599be3-2fc5-4e11-9f13-7bcc82c2027d",
+      "name": "03C Fetch Verification Events",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -1300,
+        -320
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n    evidence_verification_event_id::text AS source_event_id,\n    COALESCE(request_id, evidence_verification_event_id::text) AS correlation_id,\n    COALESCE(conversation_id, '') AS entity_id,\n    'conversation' AS entity_type,\n    'evidence_verification' AS event_type,\n    COALESCE(verdict, 'unknown') AS event_status,\n    LEFT(COALESCE(query_text, 'Evidence verification'), 180) AS event_title,\n    jsonb_build_object(\n        'verification_score', verification_score,\n        'verdict', verdict,\n        'requires_human_review', requires_human_review,\n        'citation_count', citation_count,\n        'source_count', source_count,\n        'corrections', corrections,\n        'warnings', warnings\n    ) AS event_payload,\n    created_at AS event_created_at\nFROM audit.evidence_verification_events\nWHERE created_at >= NOW() - ($1::INTEGER * INTERVAL '1 hour')\nORDER BY created_at\nLIMIT $2::INTEGER",
+        "options": {
+          "queryReplacement": "={{ [Number($('02 Set Consolidation Configuration').first().json.lookback_hours),Number($('02 Set Consolidation Configuration').first().json.maximum_events_per_source)] }}"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "9273e035-4fa7-4fce-baaa-9ac955e4f835",
+      "name": "03D Fetch Source Labelling Events",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -1300,
+        -160
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n    source_labelling_event_id::text AS source_event_id,\n    COALESCE(request_id, source_labelling_event_id::text) AS correlation_id,\n    COALESCE(conversation_id, '') AS entity_id,\n    'conversation' AS entity_type,\n    'source_labelling' AS event_type,\n    COALESCE(labelling_status, 'unknown') AS event_status,\n    LEFT(COALESCE(query_text, 'Source labelling'), 180) AS event_title,\n    jsonb_build_object(\n        'citation_style', citation_style,\n        'citation_count', citation_count,\n        'source_count', source_count,\n        'unresolved_citations', unresolved_citations,\n        'final_answer', final_answer\n    ) AS event_payload,\n    created_at AS event_created_at\nFROM audit.source_labelling_events\nWHERE created_at >= NOW() - ($1::INTEGER * INTERVAL '1 hour')\nORDER BY created_at\nLIMIT $2::INTEGER",
+        "options": {
+          "queryReplacement": "={{ [Number($('02 Set Consolidation Configuration').first().json.lookback_hours),Number($('02 Set Consolidation Configuration').first().json.maximum_events_per_source)] }}"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "9344f2c2-60c5-4f7f-9295-2df9c37bc3e2",
+      "name": "03E Fetch Executive Editor Events",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -1300,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n    executive_editor_event_id::text AS source_event_id,\n    COALESCE(request_id, executive_editor_event_id::text) AS correlation_id,\n    COALESCE(conversation_id, '') AS entity_id,\n    'conversation' AS entity_type,\n    'executive_editor' AS event_type,\n    COALESCE(editor_status, 'unknown') AS event_status,\n    LEFT(COALESCE(query_text, 'Executive editing'), 180) AS event_title,\n    jsonb_build_object(\n        'editor_summary', editor_summary,\n        'citations', citations,\n        'source_count', source_count,\n        'word_count', word_count,\n        'original_answer', original_answer,\n        'edited_answer', edited_answer\n    ) AS event_payload,\n    created_at AS event_created_at\nFROM audit.executive_editor_events\nWHERE created_at >= NOW() - ($1::INTEGER * INTERVAL '1 hour')\nORDER BY created_at\nLIMIT $2::INTEGER",
+        "options": {
+          "queryReplacement": "={{ [Number($('02 Set Consolidation Configuration').first().json.lookback_hours),Number($('02 Set Consolidation Configuration').first().json.maximum_events_per_source)] }}"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "8197acc0-ac5f-4d56-af56-e2831d12205c",
+      "name": "03F Fetch Orchestration Events",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -1300,
+        160
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n    orchestration_event_id::text AS source_event_id,\n    COALESCE(request_id, orchestration_event_id::text) AS correlation_id,\n    COALESCE(conversation_id, '') AS entity_id,\n    'conversation' AS entity_type,\n    'orchestration' AS event_type,\n    COALESCE(orchestration_status, 'unknown') AS event_status,\n    LEFT(COALESCE(query_text, 'Orchestration'), 180) AS event_title,\n    jsonb_build_object(\n        'user_id', user_id,\n        'channel', channel,\n        'source_count', source_count,\n        'citation_count', citation_count,\n        'verification_score', verification_score,\n        'requires_human_review', requires_human_review,\n        'assistant_message_id', assistant_message_id\n    ) AS event_payload,\n    created_at AS event_created_at\nFROM audit.orchestration_events\nWHERE created_at >= NOW() - ($1::INTEGER * INTERVAL '1 hour')\nORDER BY created_at\nLIMIT $2::INTEGER",
+        "options": {
+          "queryReplacement": "={{ [Number($('02 Set Consolidation Configuration').first().json.lookback_hours),Number($('02 Set Consolidation Configuration').first().json.maximum_events_per_source)] }}"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "2111ff12-156b-439f-bcae-fb4764837fc0",
+      "name": "03G Fetch Human Review Events",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -1300,
+        320
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n    human_review_event_id::text AS source_event_id,\n    COALESCE(request_id, human_review_event_id::text) AS correlation_id,\n    review_id::text AS entity_id,\n    'review_case' AS entity_type,\n    'human_review' AS event_type,\n    COALESCE(review_status, 'unknown') AS event_status,\n    COALESCE(reviewer_action, 'Human review') AS event_title,\n    jsonb_build_object(\n        'conversation_id', conversation_id,\n        'reviewer_action', reviewer_action,\n        'reviewer_name', reviewer_name,\n        'reviewer_notes', reviewer_notes,\n        'priority', priority,\n        'release_status', release_status,\n        'released_message_id', released_message_id\n    ) AS event_payload,\n    created_at AS event_created_at\nFROM audit.human_review_events\nWHERE created_at >= NOW() - ($1::INTEGER * INTERVAL '1 hour')\nORDER BY created_at\nLIMIT $2::INTEGER",
+        "options": {
+          "queryReplacement": "={{ [Number($('02 Set Consolidation Configuration').first().json.lookback_hours),Number($('02 Set Consolidation Configuration').first().json.maximum_events_per_source)] }}"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "fbd665f3-e9e7-473f-b486-506edce7d808",
+      "name": "03H Fetch Delivery Events",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -1300,
+        480
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n    api_gateway_event_id::text AS source_event_id,\n    COALESCE(request_id, api_gateway_event_id::text) AS correlation_id,\n    COALESCE(conversation_id, '') AS entity_id,\n    'conversation' AS entity_type,\n    'api_delivery' AS event_type,\n    COALESCE(gateway_status, 'unknown') AS event_status,\n    'API delivery' AS event_title,\n    jsonb_build_object(\n        'client_name', client_name,\n        'http_status', http_status,\n        'success', success,\n        'source_count', source_count,\n        'citation_count', citation_count,\n        'verification_score', verification_score,\n        'requires_human_review', requires_human_review,\n        'client_ip', client_ip,\n        'origin', origin\n    ) AS event_payload,\n    created_at AS event_created_at\nFROM audit.api_gateway_events\nWHERE created_at >= NOW() - ($1::INTEGER * INTERVAL '1 hour')\n\nUNION ALL\n\nSELECT\n    telegram_gateway_event_id::text AS source_event_id,\n    COALESCE(request_id, telegram_gateway_event_id::text) AS correlation_id,\n    COALESCE(conversation_id, '') AS entity_id,\n    'conversation' AS entity_type,\n    'telegram_delivery' AS event_type,\n    COALESCE(delivery_status, 'unknown') AS event_status,\n    'Telegram delivery' AS event_title,\n    jsonb_build_object(\n        'telegram_user_id', telegram_user_id,\n        'chat_id', chat_id,\n        'chunks_attempted', chunks_attempted,\n        'chunks_delivered', chunks_delivered,\n        'delivery_status', delivery_status,\n        'delivery_error', delivery_error\n    ) AS event_payload,\n    created_at AS event_created_at\nFROM audit.telegram_gateway_events\nWHERE created_at >= NOW() - ($1::INTEGER * INTERVAL '1 hour')\n\nORDER BY event_created_at\nLIMIT $2::INTEGER",
+        "options": {
+          "queryReplacement": "={{ [Number($('02 Set Consolidation Configuration').first().json.lookback_hours),Number($('02 Set Consolidation Configuration').first().json.maximum_events_per_source)] }}"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "cde78b9f-00c7-44d1-81c0-9adec6642bad",
+      "name": "03I Fetch Health and Analytics Events",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -1300,
+        640
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n    system_health_event_id::text AS source_event_id,\n    system_health_event_id::text AS correlation_id,\n    system_health_event_id::text AS entity_id,\n    'system' AS entity_type,\n    'system_health' AS event_type,\n    overall_status AS event_status,\n    'System health check' AS event_title,\n    jsonb_build_object(\n        'health_score', health_score,\n        'checks', checks,\n        'issues', issues,\n        'critical_issue_count', critical_issue_count,\n        'warning_issue_count', warning_issue_count,\n        'alert_sent', alert_sent,\n        'alert_status', alert_status\n    ) AS event_payload,\n    created_at AS event_created_at\nFROM audit.system_health_events\nWHERE created_at >= NOW() - ($1::INTEGER * INTERVAL '1 hour')\n\nUNION ALL\n\nSELECT\n    operations_snapshot_id::text AS source_event_id,\n    operations_snapshot_id::text AS correlation_id,\n    operations_snapshot_id::text AS entity_id,\n    'system' AS entity_type,\n    'operations_analytics' AS event_type,\n    dashboard_status AS event_status,\n    'Operations analytics snapshot' AS event_title,\n    jsonb_build_object(\n        'dashboard_alerts', dashboard_alerts,\n        'calculated_kpis', calculated_kpis,\n        'lookback_days', lookback_days,\n        'trend_days', trend_days\n    ) AS event_payload,\n    created_at AS event_created_at\nFROM audit.operations_analytics_snapshots\nWHERE created_at >= NOW() - ($1::INTEGER * INTERVAL '1 hour')\n\nORDER BY event_created_at\nLIMIT $2::INTEGER",
+        "options": {
+          "queryReplacement": "={{ [Number($('02 Set Consolidation Configuration').first().json.lookback_hours),Number($('02 Set Consolidation Configuration').first().json.maximum_events_per_source)] }}"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "2fadb61e-ca83-43c9-be2a-e258f7ee960c",
+      "name": "04A Merge Audit Sources 1-2",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        -1040,
+        -560
+      ],
+      "parameters": {
+        "mode": "append",
+        "numberInputs": 2
+      }
+    },
+    {
+      "id": "7f877616-f3f7-4660-90e2-e9f340735125",
+      "name": "04B Merge Audit Sources 3-4",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        -1040,
+        -240
+      ],
+      "parameters": {
+        "mode": "append",
+        "numberInputs": 2
+      }
+    },
+    {
+      "id": "27ff049a-12ac-4277-8960-ec2c0b8b4b27",
+      "name": "04C Merge Audit Sources 5-6",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        -1040,
+        80
+      ],
+      "parameters": {
+        "mode": "append",
+        "numberInputs": 2
+      }
+    },
+    {
+      "id": "962c09b4-501a-405d-8f14-70e3a36ce047",
+      "name": "04D Merge Audit Sources 7-8",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        -1040,
+        400
+      ],
+      "parameters": {
+        "mode": "append",
+        "numberInputs": 2
+      }
+    },
+    {
+      "id": "f9086542-ea35-4659-b6c9-e34a29ed0747",
+      "name": "04E Merge Audit Source 9",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        -780,
+        600
+      ],
+      "parameters": {
+        "mode": "append",
+        "numberInputs": 2
+      }
+    },
+    {
+      "id": "de23ad97-e39d-46f6-890f-d85a9d6546ce",
+      "name": "04F Merge Audit Groups 1-2",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        -760,
+        -400
+      ],
+      "parameters": {
+        "mode": "append",
+        "numberInputs": 2
+      }
+    },
+    {
+      "id": "3caa0134-6556-4920-8d43-9ef0b3f51c06",
+      "name": "04G Merge Audit Groups 3-4",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        -760,
+        240
+      ],
+      "parameters": {
+        "mode": "append",
+        "numberInputs": 2
+      }
+    },
+    {
+      "id": "5ab2cc79-5194-4f87-8672-b862ee6227ae",
+      "name": "04H Merge All Audit Groups",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        -500,
+        -80
+      ],
+      "parameters": {
+        "mode": "append",
+        "numberInputs": 2
+      }
+    },
+    {
+      "id": "527a7da1-7d96-4e0d-a208-5bf24d8ad736",
+      "name": "04I Attach Operations Events",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        -260,
+        80
+      ],
+      "parameters": {
+        "mode": "append",
+        "numberInputs": 2
+      }
+    },
+    {
+      "id": "37e0fcd7-3c72-42a3-b7da-1045e618188b",
+      "name": "05 Normalise Audit Events",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        0,
+        80
+      ],
+      "parameters": {
+        "language": "python",
+        "pythonCode": "output = []\n\nfor item in _items:\n    data = item.get(\"json\", {})\n    source_event_id = str(data.get(\"source_event_id\") or \"\").strip()\n\n    if not source_event_id:\n        continue\n\n    payload = data.get(\"event_payload\")\n    if not isinstance(payload, dict):\n        payload = {}\n\n    output.append({\n        \"json\": {\n            \"source_event_id\": source_event_id,\n            \"correlation_id\": str(data.get(\"correlation_id\") or source_event_id).strip(),\n            \"entity_id\": str(data.get(\"entity_id\") or \"\").strip(),\n            \"entity_type\": str(data.get(\"entity_type\") or \"unknown\").strip(),\n            \"event_type\": str(data.get(\"event_type\") or \"unknown\").strip(),\n            \"event_status\": str(data.get(\"event_status\") or \"unknown\").strip(),\n            \"event_title\": str(data.get(\"event_title\") or \"\").strip(),\n            \"event_payload\": payload,\n            \"event_created_at\": str(data.get(\"event_created_at\") or \"\").strip()\n        }\n    })\n\nreturn output",
+        "mode": "runOnceForAllItems"
+      }
+    },
+    {
+      "id": "ee7b6cc4-f983-47e2-ad09-65ca879c581e",
+      "name": "06 Upsert Consolidated Audit Ledger",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        240,
+        80
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO audit.consolidated_event_ledger (\n    source_event_id,\n    correlation_id,\n    entity_id,\n    entity_type,\n    event_type,\n    event_status,\n    event_title,\n    event_payload,\n    event_created_at,\n    first_consolidated_at,\n    last_consolidated_at\n)\nVALUES (\n    $1,$2,NULLIF($3,''),$4,$5,$6,$7,$8::jsonb,$9::timestamptz,NOW(),NOW()\n)\nON CONFLICT (event_type, source_event_id)\nDO UPDATE SET\n    correlation_id = EXCLUDED.correlation_id,\n    entity_id = EXCLUDED.entity_id,\n    entity_type = EXCLUDED.entity_type,\n    event_status = EXCLUDED.event_status,\n    event_title = EXCLUDED.event_title,\n    event_payload = EXCLUDED.event_payload,\n    event_created_at = EXCLUDED.event_created_at,\n    last_consolidated_at = NOW()\nRETURNING\n    consolidated_event_id::text AS consolidated_event_id,\n    event_type,\n    source_event_id,\n    correlation_id,\n    event_status,\n    event_created_at;",
+        "options": {
+          "queryReplacement": "={{ [String($json.source_event_id),String($json.correlation_id),String($json.entity_id || ''),String($json.entity_type),String($json.event_type),String($json.event_status),String($json.event_title || ''),JSON.stringify($json.event_payload || {}),String($json.event_created_at)] }}"
+        }
+      }
+    },
+    {
+      "id": "efd0b32e-15dc-4f1f-b53f-0421fd41249c",
+      "name": "07 Aggregate Consolidation Results",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        480,
+        80
+      ],
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "consolidated_events",
+        "options": {}
+      }
+    },
+    {
+      "id": "d0c2c3f9-cf03-4c37-890d-492461bd88d0",
+      "name": "08 Build Consolidation Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        80
+      ],
+      "parameters": {
+        "language": "python",
+        "pythonCode": "data = _items[0][\"json\"]\nevents = data.get(\"consolidated_events\") or []\n\nby_type = {}\nby_status = {}\n\nfor event in events:\n    if not isinstance(event, dict):\n        continue\n    event_type = str(event.get(\"event_type\") or \"unknown\")\n    event_status = str(event.get(\"event_status\") or \"unknown\")\n    by_type[event_type] = by_type.get(event_type, 0) + 1\n    by_status[event_status] = by_status.get(event_status, 0) + 1\n\nreturn [{\n    \"json\": {\n        \"status\": \"completed\",\n        \"success\": True,\n        \"events_consolidated\": len(events),\n        \"events_by_type\": by_type,\n        \"events_by_status\": by_status,\n        \"consolidated_events\": events\n    }\n}]",
+        "mode": "runOnceForAllItems"
+      }
+    },
+    {
+      "id": "99190782-a15b-4053-a184-fe83665ae471",
+      "name": "09 Record Consolidation Run",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        960,
+        80
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO audit.consolidation_runs (\n    workflow_execution_id,\n    consolidation_status,\n    lookback_hours,\n    maximum_events_per_source,\n    events_consolidated,\n    events_by_type,\n    events_by_status,\n    started_at,\n    completed_at\n)\nVALUES (\n    $1,$2,$3,$4,$5,$6::jsonb,$7::jsonb,$8::timestamptz,$9::timestamptz\n)\nRETURNING consolidation_run_id::text AS consolidation_run_id;",
+        "options": {
+          "queryReplacement": "={{ [String($execution.id),String($json.status),Number($('02 Set Consolidation Configuration').first().json.lookback_hours),Number($('02 Set Consolidation Configuration').first().json.maximum_events_per_source),Number($json.events_consolidated),JSON.stringify($json.events_by_type || {}),JSON.stringify($json.events_by_status || {}),String($('02 Set Consolidation Configuration').first().json.consolidation_started_at),String($now.toISO())] }}"
+        }
+      }
+    },
+    {
+      "id": "d1418865-8616-48e6-bcde-246b6afc95b3",
+      "name": "10 Return Consolidated Audit Result",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1200,
+        80
+      ],
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c4781e7c-341f-4b5e-906e-420f9a389581",
+              "name": "success",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "ec672d37-fd20-4798-a73f-3dcda5f10c70",
+              "name": "status",
+              "value": "completed",
+              "type": "string"
+            },
+            {
+              "id": "ffe0ffdc-755f-41ad-ba4b-23fb32e6bcb2",
+              "name": "events_consolidated",
+              "value": "={{ $('08 Build Consolidation Summary').first().json.events_consolidated }}",
+              "type": "number"
+            },
+            {
+              "id": "44daa85d-38c9-489a-ac71-90ecdd2ad99f",
+              "name": "events_by_type",
+              "value": "={{ $('08 Build Consolidation Summary').first().json.events_by_type }}",
+              "type": "object"
+            },
+            {
+              "id": "8934225c-156f-475f-a736-925cf4b43f8b",
+              "name": "events_by_status",
+              "value": "={{ $('08 Build Consolidation Summary').first().json.events_by_status }}",
+              "type": "object"
+            },
+            {
+              "id": "5bf97739-58c8-48df-a491-73b25cb6ab77",
+              "name": "consolidation_run_id",
+              "value": "={{ $json.consolidation_run_id }}",
+              "type": "string"
+            },
+            {
+              "id": "4d7cb9fa-31c2-4e69-901d-81fb8dd9690c",
+              "name": "completed_at",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "635181ac-fcf4-4cf6-8a89-90f317cf6173",
+      "name": "IMPORTANT \u2014 Configure After Import",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -1800,
+        -860
+      ],
+      "parameters": {
+        "content": "## Consolidated Audit Ledger \u2014 Fresh Overhaul\n\nAfter importing:\n1. Run the SQL file first.\n2. Select Postgres credentials on all 03-series nodes, Node 06 and Node 09.\n3. Default lookback is 48 hours.\n4. Default cap is 500 events per source per run.\n5. Run manually before enabling the schedule.\n6. Default schedule is every 15 minutes.\n7. The ledger is idempotent by event_type + source_event_id.\n8. Use correlation_id to reconstruct a complete request trace.",
+        "height": 430,
+        "width": 670
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "01A Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "02 Set Consolidation Configuration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "01B Audit Consolidation Schedule": {
+      "main": [
+        [
+          {
+            "node": "02 Set Consolidation Configuration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "02 Set Consolidation Configuration": {
+      "main": [
+        [
+          {
+            "node": "03A Fetch Ingestion Events",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "03B Fetch Retrieval Events",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "03C Fetch Verification Events",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "03D Fetch Source Labelling Events",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "03E Fetch Executive Editor Events",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "03F Fetch Orchestration Events",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "03G Fetch Human Review Events",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "03H Fetch Delivery Events",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "03I Fetch Health and Analytics Events",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "03A Fetch Ingestion Events": {
+      "main": [
+        [
+          {
+            "node": "04A Merge Audit Sources 1-2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "03B Fetch Retrieval Events": {
+      "main": [
+        [
+          {
+            "node": "04A Merge Audit Sources 1-2",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "03C Fetch Verification Events": {
+      "main": [
+        [
+          {
+            "node": "04B Merge Audit Sources 3-4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "03D Fetch Source Labelling Events": {
+      "main": [
+        [
+          {
+            "node": "04B Merge Audit Sources 3-4",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "03E Fetch Executive Editor Events": {
+      "main": [
+        [
+          {
+            "node": "04C Merge Audit Sources 5-6",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "03F Fetch Orchestration Events": {
+      "main": [
+        [
+          {
+            "node": "04C Merge Audit Sources 5-6",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "03G Fetch Human Review Events": {
+      "main": [
+        [
+          {
+            "node": "04D Merge Audit Sources 7-8",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "03H Fetch Delivery Events": {
+      "main": [
+        [
+          {
+            "node": "04D Merge Audit Sources 7-8",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "04A Merge Audit Sources 1-2": {
+      "main": [
+        [
+          {
+            "node": "04F Merge Audit Groups 1-2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "04B Merge Audit Sources 3-4": {
+      "main": [
+        [
+          {
+            "node": "04F Merge Audit Groups 1-2",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "04C Merge Audit Sources 5-6": {
+      "main": [
+        [
+          {
+            "node": "04G Merge Audit Groups 3-4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "04D Merge Audit Sources 7-8": {
+      "main": [
+        [
+          {
+            "node": "04G Merge Audit Groups 3-4",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "04F Merge Audit Groups 1-2": {
+      "main": [
+        [
+          {
+            "node": "04H Merge All Audit Groups",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "04G Merge Audit Groups 3-4": {
+      "main": [
+        [
+          {
+            "node": "04H Merge All Audit Groups",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "04H Merge All Audit Groups": {
+      "main": [
+        [
+          {
+            "node": "04I Attach Operations Events",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "03I Fetch Health and Analytics Events": {
+      "main": [
+        [
+          {
+            "node": "04I Attach Operations Events",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "04I Attach Operations Events": {
+      "main": [
+        [
+          {
+            "node": "05 Normalise Audit Events",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "05 Normalise Audit Events": {
+      "main": [
+        [
+          {
+            "node": "06 Upsert Consolidated Audit Ledger",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "06 Upsert Consolidated Audit Ledger": {
+      "main": [
+        [
+          {
+            "node": "07 Aggregate Consolidation Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "07 Aggregate Consolidation Results": {
+      "main": [
+        [
+          {
+            "node": "08 Build Consolidation Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "08 Build Consolidation Summary": {
+      "main": [
+        [
+          {
+            "node": "09 Record Consolidation Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "09 Record Consolidation Run": {
+      "main": [
+        [
+          {
+            "node": "10 Return Consolidated Audit Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "versionId": "b0c3b756-c93b-453c-98d5-42e99d8ac02f",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

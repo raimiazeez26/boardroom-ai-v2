@@ -1,0 +1,1145 @@
+{
+  "name": "Boardroom AI v2 — Orchestrator — Fresh Overhaul",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "query"
+            },
+            {
+              "name": "user_id"
+            },
+            {
+              "name": "user_name"
+            },
+            {
+              "name": "channel"
+            },
+            {
+              "name": "conversation_id"
+            },
+            {
+              "name": "request_id"
+            },
+            {
+              "name": "access_level"
+            },
+            {
+              "name": "document_category"
+            },
+            {
+              "name": "agent_name"
+            },
+            {
+              "name": "agent_role"
+            },
+            {
+              "name": "response_style"
+            },
+            {
+              "name": "citation_style"
+            },
+            {
+              "name": "top_k",
+              "type": "number"
+            },
+            {
+              "name": "minimum_score",
+              "type": "number"
+            }
+          ]
+        }
+      },
+      "id": "4f0bd14f-80bd-4231-a943-82d05f2a116b",
+      "name": "01 Boardroom Request Input",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        32,
+        624
+      ]
+    },
+    {
+      "parameters": {
+        "language": "python",
+        "pythonCode": "data = _items[0][\"json\"]\n\ndef clean(value):\n    if value is None:\n        return \"\"\n    return str(value).strip()\n\nquery = clean(data.get(\"query\"))\nif not query:\n    raise ValueError(\"query is required\")\n\nuser_id = clean(data.get(\"user_id\")) or \"anonymous\"\nuser_name = clean(data.get(\"user_name\")) or \"User\"\nchannel = clean(data.get(\"channel\")).lower() or \"api\"\nconversation_id = clean(data.get(\"conversation_id\"))\nrequest_id = clean(data.get(\"request_id\"))\n\nallowed_channels = {\"api\", \"telegram\", \"web\", \"internal\"}\nif channel not in allowed_channels:\n    channel = \"api\"\n\naccess_level = clean(data.get(\"access_level\")).lower() or \"internal\"\nif access_level not in {\"public\", \"internal\", \"confidential\", \"restricted\"}:\n    raise ValueError(\"Invalid access_level: \" + access_level)\n\nresponse_style = clean(data.get(\"response_style\")).lower() or \"concise\"\nif response_style not in {\"concise\", \"detailed\", \"executive\", \"technical\"}:\n    response_style = \"concise\"\n\ncitation_style = clean(data.get(\"citation_style\")).lower() or \"inline_and_sources\"\nif citation_style not in {\"inline_and_sources\", \"sources_only\", \"footnote\"}:\n    citation_style = \"inline_and_sources\"\n\ntry:\n    top_k = int(data.get(\"top_k\") or 8)\nexcept Exception:\n    top_k = 8\ntop_k = max(1, min(top_k, 20))\n\ntry:\n    minimum_score = float(data.get(\"minimum_score\") or 0)\nexcept Exception:\n    minimum_score = 0.0\nminimum_score = max(0.0, min(minimum_score, 1.0))\n\nreturn [{\n    \"json\": {\n        \"query\": query,\n        \"user_id\": user_id,\n        \"user_name\": user_name,\n        \"channel\": channel,\n        \"conversation_id\": conversation_id,\n        \"request_id\": request_id,\n        \"access_level\": access_level,\n        \"document_category\": clean(data.get(\"document_category\")).lower(),\n        \"agent_name\": clean(data.get(\"agent_name\")) or \"Boardroom Specialist\",\n        \"agent_role\": clean(data.get(\"agent_role\")) or \"Internal knowledge specialist\",\n        \"response_style\": response_style,\n        \"citation_style\": citation_style,\n        \"top_k\": top_k,\n        \"minimum_score\": minimum_score\n    }\n}]"
+      },
+      "id": "2540bf26-a0dd-4e38-a490-b4c38585cf79",
+      "name": "02 Validate Boardroom Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        624
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "fa9d2038-c0d1-463b-a2b6-5473470aad20",
+              "name": "query",
+              "value": "={{ $json.query }}",
+              "type": "string"
+            },
+            {
+              "id": "1e5ac2b3-0b5a-4deb-99d8-9e863f45b491",
+              "name": "user_id",
+              "value": "={{ $json.user_id }}",
+              "type": "string"
+            },
+            {
+              "id": "9a90f32f-0027-4d42-beda-86e75120a0dc",
+              "name": "user_name",
+              "value": "={{ $json.user_name }}",
+              "type": "string"
+            },
+            {
+              "id": "c35f088b-4538-4656-9716-35e3c099b23f",
+              "name": "channel",
+              "value": "={{ $json.channel }}",
+              "type": "string"
+            },
+            {
+              "id": "1a014514-63ad-4b2a-93a1-ea25b0b4df5e",
+              "name": "conversation_id",
+              "value": "={{ $json.conversation_id || $execution.id }}",
+              "type": "string"
+            },
+            {
+              "id": "b0fff12f-f30a-4969-b3da-2f2d5aac81d1",
+              "name": "request_id",
+              "value": "={{ $json.request_id || ($execution.id + '-request') }}",
+              "type": "string"
+            },
+            {
+              "id": "51a29c1f-f92f-40f8-b05c-c2c06e82ae67",
+              "name": "access_level",
+              "value": "={{ $json.access_level }}",
+              "type": "string"
+            },
+            {
+              "id": "f8442e62-d40b-4d0d-9492-01f2980789e5",
+              "name": "document_category",
+              "value": "={{ $json.document_category }}",
+              "type": "string"
+            },
+            {
+              "id": "f5e5d44e-3e86-4cb3-bbfd-09ef36735342",
+              "name": "agent_name",
+              "value": "={{ $json.agent_name }}",
+              "type": "string"
+            },
+            {
+              "id": "e21c80f5-3384-4b22-97f8-622873da2773",
+              "name": "agent_role",
+              "value": "={{ $json.agent_role }}",
+              "type": "string"
+            },
+            {
+              "id": "72a9f97f-68ca-4069-801b-5b87d95e295f",
+              "name": "response_style",
+              "value": "={{ $json.response_style }}",
+              "type": "string"
+            },
+            {
+              "id": "4c4448b7-867d-4f2a-b153-8b9255d175a8",
+              "name": "citation_style",
+              "value": "={{ $json.citation_style }}",
+              "type": "string"
+            },
+            {
+              "id": "43f34d0a-eba4-4ae3-98b7-cfe2f6133af7",
+              "name": "top_k",
+              "value": "={{ $json.top_k }}",
+              "type": "number"
+            },
+            {
+              "id": "44e8a2b0-5eec-47f3-9588-7700d89e5713",
+              "name": "minimum_score",
+              "value": "={{ $json.minimum_score }}",
+              "type": "number"
+            },
+            {
+              "id": "28807828-0898-4d88-b920-35aea1c3ce5f",
+              "name": "orchestration_started_at",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "8963bf9d-b4bc-49a7-9b25-1b468fce4042",
+      "name": "03 Create Request Context",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        464,
+        624
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO boardroom.conversations (\n    conversation_id,\n    user_id,\n    user_name,\n    channel,\n    access_level,\n    status,\n    started_at,\n    updated_at\n)\nVALUES ($1,$2,$3,$4,$5,'active',NOW(),NOW())\nON CONFLICT (conversation_id)\nDO UPDATE SET\n    user_id = EXCLUDED.user_id,\n    user_name = EXCLUDED.user_name,\n    channel = EXCLUDED.channel,\n    access_level = EXCLUDED.access_level,\n    status = 'active',\n    updated_at = NOW()\nRETURNING\n    conversation_id,\n    user_id,\n    user_name,\n    channel,\n    access_level,\n    status,\n    started_at,\n    updated_at;",
+        "options": {
+          "queryReplacement": "={{ [String($json.conversation_id),String($json.user_id),String($json.user_name),String($json.channel),String($json.access_level)] }}"
+        }
+      },
+      "id": "2adc9343-d35c-41d5-bd0b-d2f1efc28773",
+      "name": "04 Upsert Conversation",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        688,
+        624
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "53aRDZcENaiCtRwT",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO boardroom.messages (\n    conversation_id,\n    request_id,\n    sender_type,\n    sender_name,\n    channel,\n    message_text,\n    message_status,\n    created_at\n)\nVALUES ($1,$2,'user',$3,$4,$5,'received',NOW())\nRETURNING message_id::text AS user_message_id;",
+        "options": {
+          "queryReplacement": "={{ [String($('03 Create Request Context').first().json.conversation_id),String($('03 Create Request Context').first().json.request_id),String($('03 Create Request Context').first().json.user_name),String($('03 Create Request Context').first().json.channel),String($('03 Create Request Context').first().json.query)] }}"
+        }
+      },
+      "id": "21e98177-c3fb-496f-81c3-fd3008e016fb",
+      "name": "05 Record User Message",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        912,
+        624
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "53aRDZcENaiCtRwT",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "O4nzdyQLUCIQ88Lc",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/O4nzdyQLUCIQ88Lc",
+          "cachedResultName": "Boardroom AI v2 — Label Sources — Fresh Overhaul"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "query": "={{ $('02 Validate Boardroom Request').item.json.query }}",
+            "agent_name": "={{ $('02 Validate Boardroom Request').item.json.agent_name }}",
+            "agent_role": "={{ $('02 Validate Boardroom Request').item.json.agent_role }}",
+            "access_level": "={{ $('02 Validate Boardroom Request').item.json.access_level }}",
+            "document_category": "={{ $('02 Validate Boardroom Request').item.json.document_category }}",
+            "top_k": "={{ $('02 Validate Boardroom Request').item.json.top_k }}",
+            "minimum_score": "={{ $('02 Validate Boardroom Request').item.json.minimum_score }}",
+            "conversation_id": "={{ $('02 Validate Boardroom Request').item.json.conversation_id }}",
+            "request_id": "={{ $('02 Validate Boardroom Request').item.json.request_id }}",
+            "response_style": "={{ $('02 Validate Boardroom Request').item.json.response_style }}",
+            "citation_style": "={{ $('02 Validate Boardroom Request').item.json.citation_style }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "query",
+              "displayName": "query",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "agent_name",
+              "displayName": "agent_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "agent_role",
+              "displayName": "agent_role",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "access_level",
+              "displayName": "access_level",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "document_category",
+              "displayName": "document_category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "top_k",
+              "displayName": "top_k",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "number",
+              "removed": false
+            },
+            {
+              "id": "minimum_score",
+              "displayName": "minimum_score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "number",
+              "removed": false
+            },
+            {
+              "id": "conversation_id",
+              "displayName": "conversation_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "request_id",
+              "displayName": "request_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "response_style",
+              "displayName": "response_style",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "citation_style",
+              "displayName": "citation_style",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "1d35382c-503b-461b-8459-c950ca383e76",
+      "name": "06 Call Label Sources",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1120,
+        544
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "929b6845-ad0e-4bd4-99d5-6794322dfb1a",
+              "leftValue": "={{ $json.status === 'sources_labelled' && Boolean($json.answer) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "e4e72043-5a72-4004-96e4-039c3799fae6",
+      "name": "07 Response Ready?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1360,
+        544
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "2ba2bcc7-512d-4dbf-add8-1d9af6d0bba4",
+              "name": "success",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "f8c1e7e1-9dfc-4801-a085-35a790cde357",
+              "name": "status",
+              "value": "response_unavailable",
+              "type": "string"
+            },
+            {
+              "id": "ed374023-75d6-4381-befb-68fef93a9860",
+              "name": "answer",
+              "value": "I could not produce a fully verified response from the authorised knowledge base. This request requires review.",
+              "type": "string"
+            },
+            {
+              "id": "c9e0fe69-cec2-463e-87ff-15db99be7566",
+              "name": "requires_human_review",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "801c572d-598b-4392-9845-3ed0c74b5e1f",
+              "name": "failure_stage",
+              "value": "={{ $json.status || 'label_sources' }}",
+              "type": "string"
+            },
+            {
+              "id": "47b719b0-0910-4ad2-a735-38c820a16de9",
+              "name": "failure_reason",
+              "value": "={{ $json.reason || $json.error || 'The response did not pass all quality gates.' }}",
+              "type": "string"
+            },
+            {
+              "id": "d0b3d472-c0b7-4c10-a6da-93f513e2e8cb",
+              "name": "sources",
+              "value": "={{ [] }}",
+              "type": "array"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "af0754fd-2004-4f26-a801-aebb671cb986",
+      "name": "08A Build Safe Failure Response",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1600,
+        800
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "924837b7-1a74-4c8b-a5e3-9fa061c87a36",
+              "name": "success",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "fb12af4c-46ba-4c07-805f-d3261d3ed7ac",
+              "name": "status",
+              "value": "ready",
+              "type": "string"
+            },
+            {
+              "id": "da8800ef-55e4-40fd-8c3c-e79600ff2d4e",
+              "name": "answer",
+              "value": "={{ $json.answer }}",
+              "type": "string"
+            },
+            {
+              "id": "71bb2fa9-5715-4229-9fa7-24d8d4fd70b8",
+              "name": "labelled_answer",
+              "value": "={{ $json.labelled_answer }}",
+              "type": "string"
+            },
+            {
+              "id": "196b2d9d-6d58-4512-b78e-a9ad0c977127",
+              "name": "sources",
+              "value": "={{ $json.sources || [] }}",
+              "type": "array"
+            },
+            {
+              "id": "7aa3a4fa-c88f-4317-a0e3-ec6d498838d7",
+              "name": "source_count",
+              "value": "={{ Number($json.source_count || 0) }}",
+              "type": "number"
+            },
+            {
+              "id": "8ab810fd-7866-44ed-9adc-debd48b3ec03",
+              "name": "citation_count",
+              "value": "={{ Number($json.citation_count || 0) }}",
+              "type": "number"
+            },
+            {
+              "id": "01e12e80-f43f-4d3c-a865-69658ee17ad0",
+              "name": "verification_score",
+              "value": "={{ Number($json.verification_score || 0) }}",
+              "type": "number"
+            },
+            {
+              "id": "4cb39d4f-d1a1-4d9c-8cc4-c6544c74b7a3",
+              "name": "retrieval_event_id",
+              "value": "={{ $json.retrieval_event_id || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "af6ef317-daf8-4297-8b0d-4c8e5a780640",
+              "name": "specialist_event_id",
+              "value": "={{ $json.specialist_event_id || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "26a794cc-a38b-4b39-87df-c570b3b75337",
+              "name": "verification_event_id",
+              "value": "={{ $json.verification_event_id || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "300d4057-ab51-41ae-8a0e-33ed49973295",
+              "name": "source_labelling_event_id",
+              "value": "={{ $json.source_labelling_event_id || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "4b8c9c03-8270-4200-aa1b-ff4f8211aab0",
+              "name": "requires_human_review",
+              "value": false,
+              "type": "boolean"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "0df0f97e-978e-4626-b05e-91b96c172bfd",
+      "name": "08B Preserve Final Answer",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1600,
+        464
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "99f257e6-c5f4-4918-9fc1-d342fa32e7bf",
+      "name": "09 Merge Success and Failure Branches",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1840,
+        624
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "8a3175ed-d85d-4750-be04-0af1ef0ab4d2",
+              "name": "success",
+              "value": "={{ $json.success }}",
+              "type": "boolean"
+            },
+            {
+              "id": "30b1d2e6-79d8-4104-8493-db9ca7356122",
+              "name": "status",
+              "value": "={{ $json.status }}",
+              "type": "string"
+            },
+            {
+              "id": "c177267f-9ca0-490c-9a39-530cc642c09b",
+              "name": "answer",
+              "value": "={{ $json.answer }}",
+              "type": "string"
+            },
+            {
+              "id": "db6af2bf-43a0-4c0d-af3c-4af6ffff6c61",
+              "name": "sources",
+              "value": "={{ $json.sources || [] }}",
+              "type": "array"
+            },
+            {
+              "id": "5e3c39ed-aa5d-4167-8923-57c36d8d3f11",
+              "name": "source_count",
+              "value": "={{ Number($json.source_count || 0) }}",
+              "type": "number"
+            },
+            {
+              "id": "7ec27606-8b55-4f33-b646-69e2abf6c78a",
+              "name": "citation_count",
+              "value": "={{ Number($json.citation_count || 0) }}",
+              "type": "number"
+            },
+            {
+              "id": "fe80c255-d541-4ae1-a91a-bcdd7a97efbc",
+              "name": "verification_score",
+              "value": "={{ Number($json.verification_score || 0) }}",
+              "type": "number"
+            },
+            {
+              "id": "19483687-c7c5-4326-a4f7-fe9fde5fa31c",
+              "name": "requires_human_review",
+              "value": "={{ Boolean($json.requires_human_review) }}",
+              "type": "boolean"
+            },
+            {
+              "id": "1d32fd78-b7d0-43ba-8403-3dfade8bbe97",
+              "name": "failure_stage",
+              "value": "={{ $json.failure_stage || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "7a0ff860-8fd2-4b75-927a-99df52533339",
+              "name": "failure_reason",
+              "value": "={{ $json.failure_reason || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "b952c94d-14f2-4245-b7a1-f76ee4e6cf9d",
+              "name": "retrieval_event_id",
+              "value": "={{ $json.retrieval_event_id || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "ab90afc8-8016-4402-8907-21d794ba269d",
+              "name": "specialist_event_id",
+              "value": "={{ $json.specialist_event_id || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "4c921914-e5a6-44a9-98b1-c0a282f2fd3d",
+              "name": "verification_event_id",
+              "value": "={{ $json.verification_event_id || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "0a14bc75-ceef-413f-9286-318a9859f290",
+              "name": "source_labelling_event_id",
+              "value": "={{ $json.source_labelling_event_id || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "1b794e8b-9cfe-43b3-ab66-96aa859d4b22",
+              "name": "query",
+              "value": "={{ $('03 Create Request Context').first().json.query }}",
+              "type": "string"
+            },
+            {
+              "id": "fde54fa4-b8c6-4c36-a269-d3d241d46d02",
+              "name": "user_id",
+              "value": "={{ $('03 Create Request Context').first().json.user_id }}",
+              "type": "string"
+            },
+            {
+              "id": "3bc4d38b-78b0-452c-9e97-e450dfd1616c",
+              "name": "user_name",
+              "value": "={{ $('03 Create Request Context').first().json.user_name }}",
+              "type": "string"
+            },
+            {
+              "id": "96fc89e4-6596-4a2d-9147-646e43245bee",
+              "name": "channel",
+              "value": "={{ $('03 Create Request Context').first().json.channel }}",
+              "type": "string"
+            },
+            {
+              "id": "21c11e47-0092-414d-98ad-0bf001f6b76b",
+              "name": "conversation_id",
+              "value": "={{ $('03 Create Request Context').first().json.conversation_id }}",
+              "type": "string"
+            },
+            {
+              "id": "66c80fb1-d8d5-449d-89b9-233dde4cba81",
+              "name": "request_id",
+              "value": "={{ $('03 Create Request Context').first().json.request_id }}",
+              "type": "string"
+            },
+            {
+              "id": "f1464161-093d-4fa4-b194-97294f68f54c",
+              "name": "agent_name",
+              "value": "={{ $('03 Create Request Context').first().json.agent_name }}",
+              "type": "string"
+            },
+            {
+              "id": "da364838-a9f6-4bd3-8216-9f19fdc404c7",
+              "name": "orchestration_started_at",
+              "value": "={{ $('03 Create Request Context').first().json.orchestration_started_at }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "6520cfee-2411-41ff-86c8-ab8c03d64a0d",
+      "name": "10 Restore Delivery Context",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2080,
+        624
+      ]
+    },
+    {
+      "parameters": {
+        "language": "python",
+        "pythonCode": "output_items = []\n\nfor item in _items:\n    data = item.get(\"json\", {})\n    channel = str(data.get(\"channel\") or \"\").strip().lower()\n    answer = str(data.get(\"answer\") or \"\").strip()\n\n    if channel == \"telegram\":\n        # Telegram payload remains plain text to avoid parse-mode failures.\n        display_text = answer\n        if len(display_text) > 4000:\n            display_text = display_text[:3900].rstrip() + \"\\n\\n[Response shortened for Telegram.]\"\n        delivery_format = \"telegram_text\"\n    elif channel == \"web\":\n        display_text = answer\n        delivery_format = \"web_markdown\"\n    elif channel == \"internal\":\n        display_text = answer\n        delivery_format = \"internal_record\"\n    else:\n        display_text = answer\n        delivery_format = \"api_json\"\n\n    output_items.append({\n        \"json\": {\n            **data,\n            \"delivery_format\": delivery_format,\n            \"display_text\": display_text,\n            \"message_length\": len(display_text)\n        }\n    })\n\nreturn output_items"
+      },
+      "id": "7977d1e6-dc7c-4014-bb3c-959d3fb559b9",
+      "name": "11 Format Channel Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2320,
+        624
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO boardroom.messages (\n    conversation_id,\n    request_id,\n    sender_type,\n    sender_name,\n    channel,\n    message_text,\n    message_status,\n    metadata,\n    created_at\n)\nVALUES (\n    $1,$2,'assistant',$3,$4,$5,$6,$7::jsonb,NOW()\n)\nRETURNING message_id::text AS assistant_message_id;",
+        "options": {
+          "queryReplacement": "={{ [String($json.conversation_id),String($json.request_id),String($json.agent_name),String($json.channel),String($json.display_text),String($json.success ? 'delivered' : 'review_required'),JSON.stringify({success:$json.success,status:$json.status,source_count:$json.source_count,citation_count:$json.citation_count,verification_score:$json.verification_score,requires_human_review:$json.requires_human_review,retrieval_event_id:$json.retrieval_event_id,specialist_event_id:$json.specialist_event_id,verification_event_id:$json.verification_event_id,source_labelling_event_id:$json.source_labelling_event_id,failure_stage:$json.failure_stage,failure_reason:$json.failure_reason})] }}"
+        }
+      },
+      "id": "dce152ba-5469-42cd-b997-f8ac2b1985ff",
+      "name": "12 Record Assistant Message",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        2560,
+        624
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "53aRDZcENaiCtRwT",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO audit.orchestration_events (\n    workflow_execution_id,\n    conversation_id,\n    request_id,\n    user_id,\n    channel,\n    query_text,\n    orchestration_status,\n    response_text,\n    source_count,\n    citation_count,\n    verification_score,\n    requires_human_review,\n    retrieval_event_id,\n    specialist_event_id,\n    verification_event_id,\n    source_labelling_event_id,\n    failure_stage,\n    failure_reason,\n    started_at,\n    completed_at\n)\nVALUES (\n    $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,\n    NULLIF($13,'')::uuid,NULLIF($14,'')::uuid,NULLIF($15,'')::uuid,\n    NULLIF($16,'')::uuid,$17,$18,$19::timestamptz,NOW()\n)\nRETURNING orchestration_event_id::text AS orchestration_event_id, completed_at;",
+        "options": {
+          "queryReplacement": "={{ [String($execution.id),String($('11 Format Channel Response').first().json.conversation_id),String($('11 Format Channel Response').first().json.request_id),String($('11 Format Channel Response').first().json.user_id),String($('11 Format Channel Response').first().json.channel),String($('11 Format Channel Response').first().json.query),String($('11 Format Channel Response').first().json.status),String($('11 Format Channel Response').first().json.display_text),Number($('11 Format Channel Response').first().json.source_count || 0),Number($('11 Format Channel Response').first().json.citation_count || 0),Number($('11 Format Channel Response').first().json.verification_score || 0),Boolean($('11 Format Channel Response').first().json.requires_human_review),String($('11 Format Channel Response').first().json.retrieval_event_id || ''),String($('11 Format Channel Response').first().json.specialist_event_id || ''),String($('11 Format Channel Response').first().json.verification_event_id || ''),String($('11 Format Channel Response').first().json.source_labelling_event_id || ''),String($('11 Format Channel Response').first().json.failure_stage || ''),String($('11 Format Channel Response').first().json.failure_reason || ''),String($('11 Format Channel Response').first().json.orchestration_started_at)] }}"
+        }
+      },
+      "id": "1f56207c-0d12-4117-862b-86bd82afcf13",
+      "name": "13 Record Orchestration Audit",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        2800,
+        624
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "53aRDZcENaiCtRwT",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "id": "9eb68fb7-68c4-4b7a-b35a-7fce805efa59",
+      "name": "14 Merge Delivery and Audit",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        3040,
+        624
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "8743a4f9-89ce-4ab2-8b82-76325113d0ba",
+              "name": "success",
+              "value": "={{ $('11 Format Channel Response').first().json.success }}",
+              "type": "boolean"
+            },
+            {
+              "id": "258851dc-3e10-4e8d-96a9-80269dbf0d6c",
+              "name": "status",
+              "value": "={{ $('11 Format Channel Response').first().json.status }}",
+              "type": "string"
+            },
+            {
+              "id": "f7562c1c-ee6e-4b67-9b62-a1449f08a38c",
+              "name": "answer",
+              "value": "={{ $('11 Format Channel Response').first().json.display_text }}",
+              "type": "string"
+            },
+            {
+              "id": "64e103bf-b939-454d-aa2c-c43ac33de185",
+              "name": "delivery_format",
+              "value": "={{ $('11 Format Channel Response').first().json.delivery_format }}",
+              "type": "string"
+            },
+            {
+              "id": "f374e31a-0f14-4d2d-9262-21b942970ca7",
+              "name": "channel",
+              "value": "={{ $('11 Format Channel Response').first().json.channel }}",
+              "type": "string"
+            },
+            {
+              "id": "cb1281f9-86e5-4e72-92a8-4474aa9c83cd",
+              "name": "conversation_id",
+              "value": "={{ $('11 Format Channel Response').first().json.conversation_id }}",
+              "type": "string"
+            },
+            {
+              "id": "2c4bd403-31cb-4721-95ab-070c2b1d7250",
+              "name": "request_id",
+              "value": "={{ $('11 Format Channel Response').first().json.request_id }}",
+              "type": "string"
+            },
+            {
+              "id": "2296f3ab-c36e-4ee2-b3cf-cd8cc0c708d6",
+              "name": "assistant_message_id",
+              "value": "={{ $('12 Record Assistant Message').first().json.assistant_message_id }}",
+              "type": "string"
+            },
+            {
+              "id": "492b91e9-1476-4aaf-a9cb-e8393422a420",
+              "name": "orchestration_event_id",
+              "value": "={{ $json.orchestration_event_id }}",
+              "type": "string"
+            },
+            {
+              "id": "e851acb4-aac6-4354-87f3-0bcf8fca1566",
+              "name": "source_count",
+              "value": "={{ $('11 Format Channel Response').first().json.source_count }}",
+              "type": "number"
+            },
+            {
+              "id": "80a68f8b-2c86-4f35-a87f-3c49254917fa",
+              "name": "citation_count",
+              "value": "={{ $('11 Format Channel Response').first().json.citation_count }}",
+              "type": "number"
+            },
+            {
+              "id": "7705308c-e124-4efd-83cb-16fe5aa7e584",
+              "name": "verification_score",
+              "value": "={{ $('11 Format Channel Response').first().json.verification_score }}",
+              "type": "number"
+            },
+            {
+              "id": "53da4cf7-a0bf-416d-9382-84448f3927f5",
+              "name": "requires_human_review",
+              "value": "={{ $('11 Format Channel Response').first().json.requires_human_review }}",
+              "type": "boolean"
+            },
+            {
+              "id": "b9b7afb2-2d1c-4375-b425-ebea5a0eb0b4",
+              "name": "sources",
+              "value": "={{ $('11 Format Channel Response').first().json.sources }}",
+              "type": "array"
+            },
+            {
+              "id": "78d170e3-0392-4b6b-9a7e-715bcc472b1e",
+              "name": "completed_at",
+              "value": "={{ $json.completed_at || $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "f61080b3-ade2-4ab2-a38a-20d3c5da4334",
+      "name": "15 Return Boardroom Response",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3280,
+        624
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Boardroom Orchestrator — Fresh Overhaul\n\nAfter importing:\n1. Node 06 → select Label Sources Fresh Overhaul.\n2. Nodes 04, 05, 12 and 13 → select Postgres credential.\n3. Supported channels:\n   api\n   telegram\n   web\n   internal\n4. This workflow returns a channel-ready payload. It does not send Telegram itself.\n5. Telegram text is capped below 4,000 characters.\n6. Every user and assistant message is persisted.\n7. Failed quality gates return a safe review-required response.",
+        "height": 390,
+        "width": 620
+      },
+      "id": "54eb66d1-1357-4e32-b215-f7355967ff0e",
+      "name": "IMPORTANT — Configure After Import",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    }
+  ],
+  "pinData": {
+    "01 Boardroom Request Input": [
+      {
+        "json": {
+          "query": "What is the refund period?",
+          "user_id": "test-user",
+          "user_name": "System Test User",
+          "channel": "telegram",
+          "conversation_id": "orchestrator-test-001",
+          "request_id": "orchestrator-test-001",
+          "access_level": "internal",
+          "document_category": "policies",
+          "agent_name": "Policy Specialist",
+          "agent_role": "Answer policy questions using authorised evidence.",
+          "response_style": "concise",
+          "citation_style": "inline_and_sources",
+          "top_k": 8,
+          "minimum_score": 0
+        }
+      }
+    ]
+  },
+  "connections": {
+    "01 Boardroom Request Input": {
+      "main": [
+        [
+          {
+            "node": "02 Validate Boardroom Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "02 Validate Boardroom Request": {
+      "main": [
+        [
+          {
+            "node": "03 Create Request Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "03 Create Request Context": {
+      "main": [
+        [
+          {
+            "node": "04 Upsert Conversation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "04 Upsert Conversation": {
+      "main": [
+        [
+          {
+            "node": "05 Record User Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "05 Record User Message": {
+      "main": [
+        [
+          {
+            "node": "06 Call Label Sources",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "06 Call Label Sources": {
+      "main": [
+        [
+          {
+            "node": "07 Response Ready?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "07 Response Ready?": {
+      "main": [
+        [
+          {
+            "node": "08B Preserve Final Answer",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "08A Build Safe Failure Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "08B Preserve Final Answer": {
+      "main": [
+        [
+          {
+            "node": "09 Merge Success and Failure Branches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "08A Build Safe Failure Response": {
+      "main": [
+        [
+          {
+            "node": "09 Merge Success and Failure Branches",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "09 Merge Success and Failure Branches": {
+      "main": [
+        [
+          {
+            "node": "10 Restore Delivery Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "10 Restore Delivery Context": {
+      "main": [
+        [
+          {
+            "node": "11 Format Channel Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "11 Format Channel Response": {
+      "main": [
+        [
+          {
+            "node": "12 Record Assistant Message",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "14 Merge Delivery and Audit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "12 Record Assistant Message": {
+      "main": [
+        [
+          {
+            "node": "13 Record Orchestration Audit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "13 Record Orchestration Audit": {
+      "main": [
+        [
+          {
+            "node": "14 Merge Delivery and Audit",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "14 Merge Delivery and Audit": {
+      "main": [
+        [
+          {
+            "node": "15 Return Boardroom Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "3bbd05f0-be1b-47d4-9baf-2d47fab048e5",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "eff66c94d0ff0939f7e18d28ae839efbb431bd10e25f5dc561ade42030466155"
+  },
+  "nodeGroups": [],
+  "id": "WVar144EHhHmusQj",
+  "tags": []
+}

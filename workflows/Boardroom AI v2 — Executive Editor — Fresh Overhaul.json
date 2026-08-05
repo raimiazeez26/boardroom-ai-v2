@@ -1,0 +1,963 @@
+{
+  "name": "Boardroom AI v2 — Executive Editor — Fresh Overhaul",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "query"
+            },
+            {
+              "name": "answer"
+            },
+            {
+              "name": "sources"
+            },
+            {
+              "name": "citation_style"
+            },
+            {
+              "name": "response_style"
+            },
+            {
+              "name": "audience"
+            },
+            {
+              "name": "maximum_words"
+            },
+            {
+              "name": "conversation_id"
+            },
+            {
+              "name": "request_id"
+            },
+            {
+              "name": "retrieval_event_id"
+            },
+            {
+              "name": "specialist_event_id"
+            },
+            {
+              "name": "verification_event_id"
+            },
+            {
+              "name": "source_labelling_event_id"
+            }
+          ]
+        }
+      },
+      "id": "a9901a13-2875-4e20-b5c0-a06f1323c41e",
+      "name": "01 Executive Editor Input",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        32,
+        720
+      ]
+    },
+    {
+      "parameters": {
+        "language": "python",
+        "pythonCode": "data = _items[0][\"json\"]\n\ndef clean(value):\n    if value is None:\n        return \"\"\n    return str(value).strip()\n\nquery = clean(data.get(\"query\"))\nanswer = clean(data.get(\"answer\"))\nsources = data.get(\"sources\") or []\n\nif not query:\n    raise ValueError(\"query is required\")\nif not answer:\n    raise ValueError(\"answer is required\")\nif not isinstance(sources, list):\n    sources = []\n\nresponse_style = clean(data.get(\"response_style\")).lower() or \"executive\"\nif response_style not in {\"concise\",\"detailed\",\"executive\",\"technical\"}:\n    response_style = \"executive\"\n\ncitation_style = clean(data.get(\"citation_style\")).lower() or \"inline_and_sources\"\nif citation_style not in {\"inline_and_sources\",\"sources_only\",\"footnote\"}:\n    citation_style = \"inline_and_sources\"\n\naudience = clean(data.get(\"audience\")) or \"senior decision-makers\"\n\ntry:\n    maximum_words = int(data.get(\"maximum_words\") or 500)\nexcept Exception:\n    maximum_words = 500\nmaximum_words = max(100, min(maximum_words, 1500))\n\nreturn [{\n    \"json\": {\n        \"query\": query,\n        \"answer\": answer,\n        \"sources\": sources,\n        \"citation_style\": citation_style,\n        \"response_style\": response_style,\n        \"audience\": audience,\n        \"maximum_words\": maximum_words,\n        \"conversation_id\": clean(data.get(\"conversation_id\")),\n        \"request_id\": clean(data.get(\"request_id\")),\n        \"retrieval_event_id\": clean(data.get(\"retrieval_event_id\")),\n        \"specialist_event_id\": clean(data.get(\"specialist_event_id\")),\n        \"verification_event_id\": clean(data.get(\"verification_event_id\")),\n        \"source_labelling_event_id\": clean(data.get(\"source_labelling_event_id\"))\n    }\n}]"
+      },
+      "id": "151ea464-4568-49ec-b4f4-06be83bcfbe8",
+      "name": "02 Validate Executive Editing Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        720
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "99756bcc-71c5-4cea-b0bc-339534f01be1",
+              "name": "query",
+              "value": "={{ $json.query }}",
+              "type": "string"
+            },
+            {
+              "id": "ae2ddbcc-990c-43a2-81ca-91b3f48e88d3",
+              "name": "answer",
+              "value": "={{ $json.answer }}",
+              "type": "string"
+            },
+            {
+              "id": "07a79e57-b042-471d-8f69-6668b4c2faa4",
+              "name": "sources",
+              "value": "={{ $json.sources }}",
+              "type": "array"
+            },
+            {
+              "id": "3f54515c-e47d-4a88-83da-0b5650cd8746",
+              "name": "citation_style",
+              "value": "={{ $json.citation_style }}",
+              "type": "string"
+            },
+            {
+              "id": "8d3ac12c-165b-4978-95ab-6b0d5479b468",
+              "name": "response_style",
+              "value": "={{ $json.response_style }}",
+              "type": "string"
+            },
+            {
+              "id": "98ceefd8-c9f9-44b5-b5c6-ac13c91a3158",
+              "name": "audience",
+              "value": "={{ $json.audience }}",
+              "type": "string"
+            },
+            {
+              "id": "2b376fb5-529a-4d1f-ba29-4aebc5ce9a26",
+              "name": "maximum_words",
+              "value": "={{ $json.maximum_words }}",
+              "type": "number"
+            },
+            {
+              "id": "7011e91d-172c-4d15-a04b-21e458f06e5f",
+              "name": "conversation_id",
+              "value": "={{ $json.conversation_id }}",
+              "type": "string"
+            },
+            {
+              "id": "215c51a6-a598-48c2-8828-4500bf47ad6d",
+              "name": "request_id",
+              "value": "={{ $json.request_id }}",
+              "type": "string"
+            },
+            {
+              "id": "b600d2cc-bc9d-4aee-b638-e8667d9439ac",
+              "name": "retrieval_event_id",
+              "value": "={{ $json.retrieval_event_id }}",
+              "type": "string"
+            },
+            {
+              "id": "35085547-cade-4841-b3d2-f8691257a7f4",
+              "name": "specialist_event_id",
+              "value": "={{ $json.specialist_event_id }}",
+              "type": "string"
+            },
+            {
+              "id": "4cab9217-60d8-4c39-9b8e-a61d178c9147",
+              "name": "verification_event_id",
+              "value": "={{ $json.verification_event_id }}",
+              "type": "string"
+            },
+            {
+              "id": "eae8f295-fe5a-4536-94e0-d642b7ef73fd",
+              "name": "source_labelling_event_id",
+              "value": "={{ $json.source_labelling_event_id }}",
+              "type": "string"
+            },
+            {
+              "id": "61a1d237-7adf-40e7-8ce9-f8c5cdfe70a5",
+              "name": "editing_started_at",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "df86db4b-b8d9-4b70-b9fb-a4a0fb84ce8f",
+      "name": "03 Add Editing Timestamp",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        464,
+        720
+      ]
+    },
+    {
+      "parameters": {
+        "language": "python",
+        "pythonCode": "data = _items[0][\"json\"]\n\nanswer = str(data.get(\"answer\") or \"\")\nsources = data.get(\"sources\") or []\n\n# Extract citation tokens conservatively without imports.\ncitation_tokens = []\ni = 0\nwhile i < len(answer):\n    if answer[i] == \"[\":\n        end = answer.find(\"]\", i)\n        if end != -1:\n            token = answer[i:end+1]\n            if \"Source\" in token or token.startswith(\"[E\") or token[1:-1].isdigit():\n                if token not in citation_tokens:\n                    citation_tokens.append(token)\n            i = end\n    i += 1\n\nsource_lines = []\nfor source in sources:\n    if not isinstance(source, dict):\n        continue\n    label = str(source.get(\"label\") or \"\")\n    name = str(source.get(\"document_name\") or \"\")\n    version = str(source.get(\"document_version\") or \"\")\n    uri = str(source.get(\"source_uri\") or \"\")\n    source_lines.append(\n        label + \" | \" + name + \" | version=\" + version + \" | \" + uri\n    )\n\nreturn [{\n    \"json\": {\n        **data,\n        \"citation_tokens\": citation_tokens,\n        \"source_registry_text\": \"\\n\".join(source_lines)\n    }\n}]"
+      },
+      "id": "c6f070df-79ac-4a73-a9ca-2ebf91711a68",
+      "name": "04 Prepare Editing Constraints",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        704,
+        720
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "13583083-ebbd-49dc-83c2-82b8c5819e39",
+              "name": "editor_prompt",
+              "value": "=You are the Executive Editor for Boardroom AI v2.\n\nRewrite the supplied verified answer for {{ $json.audience }}.\n\nSTRICT RULES:\n1. Preserve every factual claim exactly in meaning.\n2. Do not add new facts, numbers, dates, names, recommendations or interpretations.\n3. Preserve every citation token exactly as written.\n4. Do not remove uncertainty, limitations, caveats or review warnings.\n5. Do not invent sources or citation labels.\n6. Preserve the Sources section and source order.\n7. Keep the response within {{ $json.maximum_words }} words.\n8. Use the requested style: {{ $json.response_style }}.\n9. Return valid JSON only.\n\nRequired JSON:\n{\n  \"edited_answer\": \"string\",\n  \"editor_summary\": \"one sentence describing editorial changes only\",\n  \"preserved_citations\": [\"citation tokens exactly preserved\"],\n  \"removed_citations\": [],\n  \"added_citations\": [],\n  \"word_count\": 0\n}\n\nUSER QUERY:\n{{ $json.query }}\n\nVERIFIED SOURCE-LABELLED ANSWER:\n{{ $json.answer }}\n\nEXPECTED CITATION TOKENS:\n{{ JSON.stringify($json.citation_tokens) }}\n\nSOURCE REGISTRY:\n{{ $json.source_registry_text }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "e47a661b-175e-4e88-a649-03da55baa22a",
+      "name": "05 Build Executive Editing Prompt",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        944,
+        720
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.editor_prompt }}",
+        "batching": {}
+      },
+      "id": "13372938-243a-4594-b2c8-227f03799f9a",
+      "name": "06 Generate Executive Edit",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.7,
+      "position": [
+        1184,
+        720
+      ]
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.0-flash",
+        "options": {
+          "maxOutputTokens": 4096,
+          "temperature": 0.1
+        }
+      },
+      "id": "4472d4b4-3339-4e66-a90b-271da600feb9",
+      "name": "06A Gemini Executive Editor Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        1024,
+        992
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "o78hvoINWXHD8mps",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      },
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"edited_answer\": \"Polished executive answer with citations preserved.\",\n  \"editor_summary\": \"Improved structure and clarity without changing substance.\",\n  \"preserved_citations\": [\"[E1; Source 1]\"],\n  \"removed_citations\": [],\n  \"added_citations\": [],\n  \"word_count\": 120\n}"
+      },
+      "id": "d23c60c4-dbad-4365-a6e6-f5ac6256ef33",
+      "name": "06B Structured Editor Parser",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.2,
+      "position": [
+        1424,
+        944
+      ],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "language": "python",
+        "pythonCode": "data = _items[0][\"json\"]\n\ncandidate = data.get(\"output\")\nif candidate is None:\n    candidate = data.get(\"text\")\nif candidate is None:\n    candidate = data\n\nif not isinstance(candidate, dict):\n    raise ValueError(\"Executive Editor did not return a structured object\")\n\nedited_answer = str(candidate.get(\"edited_answer\") or \"\").strip()\nif not edited_answer:\n    raise ValueError(\"edited_answer is empty\")\n\nreturn [{\n    \"json\": {\n        \"edited_answer\": edited_answer,\n        \"editor_summary\": str(candidate.get(\"editor_summary\") or \"\").strip(),\n        \"preserved_citations\": candidate.get(\"preserved_citations\") or [],\n        \"removed_citations\": candidate.get(\"removed_citations\") or [],\n        \"added_citations\": candidate.get(\"added_citations\") or [],\n        \"word_count\": int(candidate.get(\"word_count\") or len(edited_answer.split()))\n    }\n}]"
+      },
+      "id": "bab01d8d-8c71-4ba6-b846-2850a372d8f1",
+      "name": "07 Normalise Editor Output",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1424,
+        720
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "bc631200-c6d0-4610-bb38-b5d94eaa51d5",
+              "name": "edited_answer",
+              "value": "={{ $json.edited_answer }}",
+              "type": "string"
+            },
+            {
+              "id": "70b4f4a2-3fd3-4324-8203-9f46efd61617",
+              "name": "editor_summary",
+              "value": "={{ $json.editor_summary }}",
+              "type": "string"
+            },
+            {
+              "id": "0dd93bfa-fc03-43ac-9139-3a39072fef41",
+              "name": "reported_preserved_citations",
+              "value": "={{ $json.preserved_citations }}",
+              "type": "array"
+            },
+            {
+              "id": "61caebc7-d95f-442e-a0ab-5c6c923df5c9",
+              "name": "reported_removed_citations",
+              "value": "={{ $json.removed_citations }}",
+              "type": "array"
+            },
+            {
+              "id": "ae11181f-5efc-4e70-9138-a00ccaecfbb0",
+              "name": "reported_added_citations",
+              "value": "={{ $json.added_citations }}",
+              "type": "array"
+            },
+            {
+              "id": "7c1c86d4-24a3-4ccc-a5f6-66366c2b317f",
+              "name": "reported_word_count",
+              "value": "={{ $json.word_count }}",
+              "type": "number"
+            },
+            {
+              "id": "eeac9feb-e7f1-4050-a126-6d0d3c5e94ce",
+              "name": "original_answer",
+              "value": "={{ $('04 Prepare Editing Constraints').first().json.answer }}",
+              "type": "string"
+            },
+            {
+              "id": "773a3df2-12eb-4ff0-aeef-44efc698b81c",
+              "name": "expected_citations",
+              "value": "={{ $('04 Prepare Editing Constraints').first().json.citation_tokens }}",
+              "type": "array"
+            },
+            {
+              "id": "7a611f70-b0f5-4763-b018-5020a868898b",
+              "name": "sources",
+              "value": "={{ $('04 Prepare Editing Constraints').first().json.sources }}",
+              "type": "array"
+            },
+            {
+              "id": "049e2989-9f3a-4625-bba6-6d5f06e24ea2",
+              "name": "maximum_words",
+              "value": "={{ $('04 Prepare Editing Constraints').first().json.maximum_words }}",
+              "type": "number"
+            },
+            {
+              "id": "b50152a7-af5a-4136-be0b-ad31b8e98b1c",
+              "name": "query",
+              "value": "={{ $('04 Prepare Editing Constraints').first().json.query }}",
+              "type": "string"
+            },
+            {
+              "id": "110d8617-c29e-4b13-ae2c-2d24849089f2",
+              "name": "conversation_id",
+              "value": "={{ $('04 Prepare Editing Constraints').first().json.conversation_id }}",
+              "type": "string"
+            },
+            {
+              "id": "c64817cd-bdaa-4b12-80d1-1f9987707482",
+              "name": "request_id",
+              "value": "={{ $('04 Prepare Editing Constraints').first().json.request_id }}",
+              "type": "string"
+            },
+            {
+              "id": "48eba0f4-27cb-465b-bb64-7a3fcba7b154",
+              "name": "retrieval_event_id",
+              "value": "={{ $('04 Prepare Editing Constraints').first().json.retrieval_event_id }}",
+              "type": "string"
+            },
+            {
+              "id": "92c3684a-d6da-405c-8f72-02d42290ff5a",
+              "name": "specialist_event_id",
+              "value": "={{ $('04 Prepare Editing Constraints').first().json.specialist_event_id }}",
+              "type": "string"
+            },
+            {
+              "id": "7ea0b126-6e16-4985-b89f-1b80de0b9aa7",
+              "name": "verification_event_id",
+              "value": "={{ $('04 Prepare Editing Constraints').first().json.verification_event_id }}",
+              "type": "string"
+            },
+            {
+              "id": "91529d59-49a7-4daa-9ca4-21d4f4653627",
+              "name": "source_labelling_event_id",
+              "value": "={{ $('04 Prepare Editing Constraints').first().json.source_labelling_event_id }}",
+              "type": "string"
+            },
+            {
+              "id": "fc792d0c-995e-4bda-b7f8-80590216906a",
+              "name": "editing_started_at",
+              "value": "={{ $('04 Prepare Editing Constraints').first().json.editing_started_at }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "65fa86b0-6fe3-4827-b2a0-61a0d8fc81be",
+      "name": "08 Restore Original Editing Context",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1664,
+        720
+      ]
+    },
+    {
+      "parameters": {
+        "language": "python",
+        "pythonCode": "data = _items[0][\"json\"]\n\nedited = str(data.get(\"edited_answer\") or \"\")\nexpected = data.get(\"expected_citations\") or []\nmaximum_words = int(data.get(\"maximum_words\") or 500)\n\nactual = []\ni = 0\nwhile i < len(edited):\n    if edited[i] == \"[\":\n        end = edited.find(\"]\", i)\n        if end != -1:\n            token = edited[i:end+1]\n            if \"Source\" in token or token.startswith(\"[E\") or token[1:-1].isdigit():\n                if token not in actual:\n                    actual.append(token)\n            i = end\n    i += 1\n\nmissing = [x for x in expected if x not in actual]\nadded = [x for x in actual if x not in expected]\nword_count = len(edited.split())\n\nsources_header_preserved = True\noriginal = str(data.get(\"original_answer\") or \"\")\nif \"Sources:\" in original and \"Sources:\" not in edited:\n    sources_header_preserved = False\n\napproved = (\n    bool(edited)\n    and not missing\n    and not added\n    and word_count <= maximum_words\n    and sources_header_preserved\n)\n\nreturn [{\n    \"json\": {\n        **data,\n        \"actual_citations\": actual,\n        \"missing_citations\": missing,\n        \"added_citations\": added,\n        \"actual_word_count\": word_count,\n        \"sources_header_preserved\": sources_header_preserved,\n        \"editor_gate_passed\": approved,\n        \"editor_status\": \"approved\" if approved else \"rejected\"\n    }\n}]"
+      },
+      "id": "45d4fa4e-1263-4007-b13a-c01ca5bc7447",
+      "name": "09 Enforce Editorial Integrity Gate",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1904,
+        720
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "f80e3574-8d4b-4ee9-92e2-239447226d50",
+              "leftValue": "={{ $json.editor_gate_passed }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "102313d0-b3d3-4a50-8844-c1ad8cb799bf",
+      "name": "10 Editorial Gate Passed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2144,
+        720
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a0663974-d0d0-4b8e-ae80-2c010687d9e5",
+              "name": "success",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "2f767c96-412b-4180-bd3d-cb47ab889a2d",
+              "name": "status",
+              "value": "editor_rejected",
+              "type": "string"
+            },
+            {
+              "id": "ef2c7b04-dcc1-46b8-92cd-028f44fb1994",
+              "name": "answer",
+              "value": "={{ $json.original_answer }}",
+              "type": "string"
+            },
+            {
+              "id": "755b8585-05f7-4e77-a2da-411faab6cdc1",
+              "name": "edited_answer",
+              "value": "={{ $json.edited_answer }}",
+              "type": "string"
+            },
+            {
+              "id": "36f9dbc7-81de-436a-a27a-0504d3406685",
+              "name": "missing_citations",
+              "value": "={{ $json.missing_citations }}",
+              "type": "array"
+            },
+            {
+              "id": "e72dff03-f643-459c-9cbe-3b746cef7d7a",
+              "name": "added_citations",
+              "value": "={{ $json.added_citations }}",
+              "type": "array"
+            },
+            {
+              "id": "5c6a06ff-97dd-454c-82ed-7b9992236648",
+              "name": "actual_word_count",
+              "value": "={{ $json.actual_word_count }}",
+              "type": "number"
+            },
+            {
+              "id": "df1296ca-bbf8-4b04-9396-d305b6d2e9d5",
+              "name": "requires_human_review",
+              "value": true,
+              "type": "boolean"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "1c8c6118-a097-4304-bf4a-4886dbb9e68c",
+      "name": "11A Return Original Verified Answer",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2384,
+        880
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "4e0cc3e1-3ec6-4f16-bf55-4191452adf6c",
+              "name": "success",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "e23b6989-09a4-42e9-ad22-f35a2df6cbf7",
+              "name": "status",
+              "value": "editor_approved",
+              "type": "string"
+            },
+            {
+              "id": "383c314e-f1bf-41d9-972e-27163ce150db",
+              "name": "answer",
+              "value": "={{ $json.edited_answer }}",
+              "type": "string"
+            },
+            {
+              "id": "50420751-4c5d-4c03-8c75-4445cb3dd4a2",
+              "name": "original_answer",
+              "value": "={{ $json.original_answer }}",
+              "type": "string"
+            },
+            {
+              "id": "70f9b196-f2f9-4c6c-b932-c3428115bc6f",
+              "name": "editor_summary",
+              "value": "={{ $json.editor_summary }}",
+              "type": "string"
+            },
+            {
+              "id": "c7b0b089-0112-4576-bb50-54a502272fb8",
+              "name": "citations",
+              "value": "={{ $json.actual_citations }}",
+              "type": "array"
+            },
+            {
+              "id": "33eefc43-4992-481f-9c04-73e65fc71b03",
+              "name": "sources",
+              "value": "={{ $json.sources }}",
+              "type": "array"
+            },
+            {
+              "id": "fc7f3db7-f869-4847-a9bd-129d5661b117",
+              "name": "word_count",
+              "value": "={{ $json.actual_word_count }}",
+              "type": "number"
+            },
+            {
+              "id": "65d75a93-d13e-4c83-be17-26a6f69f8cbc",
+              "name": "requires_human_review",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "37c6f371-d1a9-41ec-9a9a-28499e2d4724",
+              "name": "query",
+              "value": "={{ $json.query }}",
+              "type": "string"
+            },
+            {
+              "id": "17259ff5-297e-4bff-b24b-00572c4cea44",
+              "name": "conversation_id",
+              "value": "={{ $json.conversation_id }}",
+              "type": "string"
+            },
+            {
+              "id": "096196f1-411a-4a9f-aa42-1d65f484681f",
+              "name": "request_id",
+              "value": "={{ $json.request_id }}",
+              "type": "string"
+            },
+            {
+              "id": "06e6e008-518b-43e2-ac9a-7782bdee9a57",
+              "name": "retrieval_event_id",
+              "value": "={{ $json.retrieval_event_id }}",
+              "type": "string"
+            },
+            {
+              "id": "bfdacf34-3f6a-41bd-853f-246bb38d174f",
+              "name": "specialist_event_id",
+              "value": "={{ $json.specialist_event_id }}",
+              "type": "string"
+            },
+            {
+              "id": "7efd9534-e795-4f42-bd33-20d8189cb166",
+              "name": "verification_event_id",
+              "value": "={{ $json.verification_event_id }}",
+              "type": "string"
+            },
+            {
+              "id": "382faf0c-81fb-446f-ad33-aede9b04dad8",
+              "name": "source_labelling_event_id",
+              "value": "={{ $json.source_labelling_event_id }}",
+              "type": "string"
+            },
+            {
+              "id": "46594eb7-2885-405c-8939-c3462cf700ec",
+              "name": "editing_started_at",
+              "value": "={{ $json.editing_started_at }}",
+              "type": "string"
+            },
+            {
+              "id": "df618504-38b9-4e4d-81f3-decc3434b89c",
+              "name": "editing_completed_at",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "fd49de9e-4604-42d2-8aa1-8233ba337a3a",
+      "name": "11B Preserve Approved Executive Edit",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2384,
+        608
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO audit.executive_editor_events (\n    workflow_execution_id,\n    request_id,\n    conversation_id,\n    query_text,\n    original_answer,\n    edited_answer,\n    editor_status,\n    editor_summary,\n    citations,\n    source_count,\n    word_count,\n    retrieval_event_id,\n    specialist_event_id,\n    verification_event_id,\n    source_labelling_event_id,\n    started_at,\n    completed_at\n)\nVALUES (\n    $1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10,$11,\n    NULLIF($12,'')::uuid,NULLIF($13,'')::uuid,NULLIF($14,'')::uuid,\n    NULLIF($15,'')::uuid,$16::timestamptz,$17::timestamptz\n)\nRETURNING executive_editor_event_id::text AS executive_editor_event_id;",
+        "options": {
+          "queryReplacement": "={{ [String($execution.id),String($json.request_id || ''),String($json.conversation_id || ''),String($json.query),String($json.original_answer),String($json.answer),String($json.status),String($json.editor_summary || ''),JSON.stringify($json.citations || []),Number(($json.sources || []).length),Number($json.word_count || 0),String($json.retrieval_event_id || ''),String($json.specialist_event_id || ''),String($json.verification_event_id || ''),String($json.source_labelling_event_id || ''),String($json.editing_started_at),String($json.editing_completed_at)] }}"
+        }
+      },
+      "id": "c21a7d2d-d961-47ff-8188-87e00faecf5f",
+      "name": "12 Record Executive Editing Audit",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        2624,
+        608
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "53aRDZcENaiCtRwT",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "25741237-2c8d-4482-996c-214a8a7e77e6",
+              "name": "success",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "78306edb-5a0d-4a2c-ba2d-13b50ea539a6",
+              "name": "status",
+              "value": "editor_approved",
+              "type": "string"
+            },
+            {
+              "id": "ff07fd98-370d-43ab-88bf-91db2be17a3d",
+              "name": "answer",
+              "value": "={{ $('11B Preserve Approved Executive Edit').first().json.answer }}",
+              "type": "string"
+            },
+            {
+              "id": "6d6d304c-f6c2-4fc6-85d9-f2d7a3ccf181",
+              "name": "editor_summary",
+              "value": "={{ $('11B Preserve Approved Executive Edit').first().json.editor_summary }}",
+              "type": "string"
+            },
+            {
+              "id": "260973cb-67c7-46b7-924e-4a025720924c",
+              "name": "citations",
+              "value": "={{ $('11B Preserve Approved Executive Edit').first().json.citations }}",
+              "type": "array"
+            },
+            {
+              "id": "35f05b44-4f2b-4518-9a32-6f8fdf90a7af",
+              "name": "sources",
+              "value": "={{ $('11B Preserve Approved Executive Edit').first().json.sources }}",
+              "type": "array"
+            },
+            {
+              "id": "9f5fc75a-722d-4f08-b6d6-a9a459d5cc2e",
+              "name": "word_count",
+              "value": "={{ $('11B Preserve Approved Executive Edit').first().json.word_count }}",
+              "type": "number"
+            },
+            {
+              "id": "614b2315-5f7d-4532-9805-c11e6fd63ea2",
+              "name": "executive_editor_event_id",
+              "value": "={{ $json.executive_editor_event_id }}",
+              "type": "string"
+            },
+            {
+              "id": "872cd90d-f152-436d-88a6-e82be2a0847b",
+              "name": "request_id",
+              "value": "={{ $('11B Preserve Approved Executive Edit').first().json.request_id }}",
+              "type": "string"
+            },
+            {
+              "id": "d74fc20d-7a0a-4a5b-baa8-d158a53760e9",
+              "name": "conversation_id",
+              "value": "={{ $('11B Preserve Approved Executive Edit').first().json.conversation_id }}",
+              "type": "string"
+            },
+            {
+              "id": "d9f07aa9-c517-4cb7-8d7a-d6ef755cee0b",
+              "name": "completed_at",
+              "value": "={{ $('11B Preserve Approved Executive Edit').first().json.editing_completed_at }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a7588cbc-70bf-49fd-a681-87cc1b812bc5",
+      "name": "13 Return Executive Answer",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2864,
+        608
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Executive Editor v2 — Fresh Overhaul\n\nAfter importing:\n1. Select Gemini credential/model on Node 06A.\n2. Select Postgres credential on Node 12.\n3. Keep temperature low.\n4. Node 06B requires Structured Output Parser support.\n5. The editor may improve structure only.\n6. It cannot add or remove citations.\n7. Missing/added citations cause rejection.\n8. Rejected edits fall back to the original verified answer.\n\nFIXED VERSION:\nNode 06 now uses @n8n/n8n-nodes-langchain.chainLlm, matching the working Specialist Agent and Evidence Verification workflows.",
+        "height": 430,
+        "width": 650
+      },
+      "id": "0a040bba-6fc4-451a-879a-fed61e9a8fdb",
+      "name": "IMPORTANT — Configure After Import",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "gpt-4o-mini"
+        },
+        "builtInTools": {},
+        "options": {
+          "maxTokens": 4096,
+          "temperature": 0.1
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        1264,
+        1072
+      ],
+      "id": "5b47439b-b627-4806-9ec6-bcf4ac61adba",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": "sZX5JS7JqYXatjIv",
+          "name": "OpenAI account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "01 Executive Editor Input": {
+      "main": [
+        [
+          {
+            "node": "02 Validate Executive Editing Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "02 Validate Executive Editing Request": {
+      "main": [
+        [
+          {
+            "node": "03 Add Editing Timestamp",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "03 Add Editing Timestamp": {
+      "main": [
+        [
+          {
+            "node": "04 Prepare Editing Constraints",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "04 Prepare Editing Constraints": {
+      "main": [
+        [
+          {
+            "node": "05 Build Executive Editing Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "05 Build Executive Editing Prompt": {
+      "main": [
+        [
+          {
+            "node": "06 Generate Executive Edit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "06A Gemini Executive Editor Model": {
+      "ai_languageModel": [
+        []
+      ]
+    },
+    "06 Generate Executive Edit": {
+      "main": [
+        [
+          {
+            "node": "07 Normalise Editor Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "07 Normalise Editor Output": {
+      "main": [
+        [
+          {
+            "node": "08 Restore Original Editing Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "08 Restore Original Editing Context": {
+      "main": [
+        [
+          {
+            "node": "09 Enforce Editorial Integrity Gate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "09 Enforce Editorial Integrity Gate": {
+      "main": [
+        [
+          {
+            "node": "10 Editorial Gate Passed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "10 Editorial Gate Passed?": {
+      "main": [
+        [
+          {
+            "node": "11B Preserve Approved Executive Edit",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "11A Return Original Verified Answer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "11B Preserve Approved Executive Edit": {
+      "main": [
+        [
+          {
+            "node": "12 Record Executive Editing Audit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "12 Record Executive Editing Audit": {
+      "main": [
+        [
+          {
+            "node": "13 Return Executive Answer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "06 Generate Executive Edit",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "70b894e2-9fec-4d5f-a4c5-916caa3b2e0a",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "eff66c94d0ff0939f7e18d28ae839efbb431bd10e25f5dc561ade42030466155"
+  },
+  "nodeGroups": [],
+  "id": "cOR3pGEHOQM7HcyL",
+  "tags": []
+}

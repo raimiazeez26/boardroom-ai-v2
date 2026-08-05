@@ -1,0 +1,980 @@
+{
+  "name": "Boardroom AI v2 \u2014 Review Notifications SLA \u2014 Fresh Overhaul",
+  "nodes": [
+    {
+      "id": "40eed668-2146-4b05-ac91-c3f4da387c17",
+      "name": "01A Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -1760,
+        -100
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "b70e43d3-41bd-4e46-9c91-b54be1e09cee",
+      "name": "01B Review SLA Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -1760,
+        100
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 15
+            }
+          ]
+        }
+      },
+      "disabled": true
+    },
+    {
+      "id": "ebf3b60e-9939-4618-8434-a757d1314f74",
+      "name": "02 Set Review SLA Configuration",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -1540,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "da46e7ab-4a13-4af7-b64a-3d99b1dd942a",
+              "name": "normal_sla_minutes",
+              "value": 1440,
+              "type": "number"
+            },
+            {
+              "id": "a3818a2b-cc9a-44e0-b6f5-29be25015dc1",
+              "name": "high_sla_minutes",
+              "value": 240,
+              "type": "number"
+            },
+            {
+              "id": "a205119e-f02e-4a91-ab6c-e5dea5608240",
+              "name": "critical_sla_minutes",
+              "value": 60,
+              "type": "number"
+            },
+            {
+              "id": "a12a2107-a0bb-44d3-9c82-80c15da06ab3",
+              "name": "reminder_interval_minutes",
+              "value": 120,
+              "type": "number"
+            },
+            {
+              "id": "c74b53d9-0b97-4d30-b8a7-14f2b82956b2",
+              "name": "maximum_cases_per_run",
+              "value": 100,
+              "type": "number"
+            },
+            {
+              "id": "199037f3-91e0-4169-a2a1-b0a7717d8fbe",
+              "name": "default_reviewer_chat_id",
+              "value": "REPLACE_REVIEWER_CHAT_ID",
+              "type": "string"
+            },
+            {
+              "id": "2f4833b5-e759-4749-ae24-473a2c3444bb",
+              "name": "escalation_chat_id",
+              "value": "REPLACE_ESCALATION_CHAT_ID",
+              "type": "string"
+            },
+            {
+              "id": "00580534-1f18-4126-8eab-2a0f687bc928",
+              "name": "monitor_started_at",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "5efdf6bf-e66c-41d0-abf2-0a018a245ef5",
+      "name": "03 Fetch Pending Review Cases",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -1300,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n    rq.review_id::text AS review_id,\n    rq.request_id,\n    rq.conversation_id,\n    rq.user_id,\n    rq.channel,\n    rq.query_text,\n    rq.candidate_answer,\n    rq.review_reason,\n    rq.priority,\n    rq.assigned_reviewer,\n    rq.review_status,\n    rq.assigned_at,\n    rq.created_at,\n    rq.updated_at,\n    COALESCE(rr.telegram_chat_id, '') AS reviewer_chat_id,\n    COALESCE(rr.display_name, rq.assigned_reviewer, 'Unassigned Reviewer') AS reviewer_display_name,\n    rr.is_active AS reviewer_is_active,\n    EXTRACT(EPOCH FROM (NOW() - rq.created_at)) / 60.0 AS age_minutes,\n    CASE\n        WHEN rq.priority = 'critical' THEN $1::INTEGER\n        WHEN rq.priority = 'high' THEN $2::INTEGER\n        ELSE $3::INTEGER\n    END AS sla_minutes,\n    CASE\n        WHEN EXTRACT(EPOCH FROM (NOW() - rq.created_at)) / 60.0 >\n             CASE\n                WHEN rq.priority = 'critical' THEN $1::INTEGER\n                WHEN rq.priority = 'high' THEN $2::INTEGER\n                ELSE $3::INTEGER\n             END\n        THEN TRUE\n        ELSE FALSE\n    END AS is_overdue,\n    rn.last_notification_at,\n    rn.notification_count,\n    rn.last_notification_type\nFROM boardroom.review_queue rq\nLEFT JOIN boardroom.reviewers rr\n    ON rr.reviewer_name = rq.assigned_reviewer\nLEFT JOIN LATERAL (\n    SELECT\n        MAX(created_at) AS last_notification_at,\n        COUNT(*)::INTEGER AS notification_count,\n        (\n            ARRAY_AGG(notification_type ORDER BY created_at DESC)\n        )[1] AS last_notification_type\n    FROM audit.review_notification_events rne\n    WHERE rne.review_id = rq.review_id\n      AND rne.delivery_status = 'sent'\n) rn ON TRUE\nWHERE rq.review_status IN ('pending','assigned')\nORDER BY\n    CASE rq.priority\n        WHEN 'critical' THEN 1\n        WHEN 'high' THEN 2\n        WHEN 'normal' THEN 3\n        WHEN 'low' THEN 4\n        ELSE 5\n    END,\n    rq.created_at ASC\nLIMIT $4::INTEGER;",
+        "options": {
+          "queryReplacement": "={{ [Number($json.critical_sla_minutes),Number($json.high_sla_minutes),Number($json.normal_sla_minutes),Number($json.maximum_cases_per_run)] }}"
+        }
+      }
+    },
+    {
+      "id": "c4904291-bbe5-4730-9cd7-921d6eeec20e",
+      "name": "04 Attach SLA Notification Configuration",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -1060,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "4cb24ef9-44a3-40c8-8680-252068699ac6",
+              "name": "review_id",
+              "value": "={{ $json.review_id }}",
+              "type": "string"
+            },
+            {
+              "id": "46b15788-0486-4656-87a4-6fafedc2ec67",
+              "name": "request_id",
+              "value": "={{ $json.request_id }}",
+              "type": "string"
+            },
+            {
+              "id": "1808840d-560f-45a0-90f3-64fe564cbc2a",
+              "name": "conversation_id",
+              "value": "={{ $json.conversation_id }}",
+              "type": "string"
+            },
+            {
+              "id": "6207e7b0-c970-4f01-a087-10037ac82a71",
+              "name": "query_text",
+              "value": "={{ $json.query_text }}",
+              "type": "string"
+            },
+            {
+              "id": "bfd76745-ee40-4ce3-ac4a-913d4d21d61f",
+              "name": "candidate_answer",
+              "value": "={{ $json.candidate_answer }}",
+              "type": "string"
+            },
+            {
+              "id": "ba19eecc-5039-44e5-a308-7a3a33904906",
+              "name": "review_reason",
+              "value": "={{ $json.review_reason }}",
+              "type": "string"
+            },
+            {
+              "id": "1599f3b2-a77b-4b65-aa42-942918a2bd9f",
+              "name": "priority",
+              "value": "={{ $json.priority }}",
+              "type": "string"
+            },
+            {
+              "id": "ca1ef9a8-622d-401e-80b4-79716fbb6de4",
+              "name": "assigned_reviewer",
+              "value": "={{ $json.assigned_reviewer || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "1ffe423c-2652-4f21-bded-6035a645ac0a",
+              "name": "review_status",
+              "value": "={{ $json.review_status }}",
+              "type": "string"
+            },
+            {
+              "id": "075ec29d-dd5f-44b5-b8ba-f0f59c539ee4",
+              "name": "reviewer_chat_id",
+              "value": "={{ $json.reviewer_chat_id || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "bcc471ef-d63a-403a-95a9-4e0a7aeaf4d6",
+              "name": "reviewer_display_name",
+              "value": "={{ $json.reviewer_display_name || 'Unassigned Reviewer' }}",
+              "type": "string"
+            },
+            {
+              "id": "a538fdb6-544a-42fe-af58-b7057b3ee68c",
+              "name": "age_minutes",
+              "value": "={{ Number($json.age_minutes || 0) }}",
+              "type": "number"
+            },
+            {
+              "id": "a22d0020-a2d2-4232-b345-187b6f311dcf",
+              "name": "sla_minutes",
+              "value": "={{ Number($json.sla_minutes || 0) }}",
+              "type": "number"
+            },
+            {
+              "id": "1d2ad70e-b41f-458b-bfa8-6a1f60ec24ad",
+              "name": "is_overdue",
+              "value": "={{ Boolean($json.is_overdue) }}",
+              "type": "boolean"
+            },
+            {
+              "id": "5ac121cc-9dae-4faf-b342-c3a64f3e7a3b",
+              "name": "last_notification_at",
+              "value": "={{ $json.last_notification_at || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "2ff366dd-472a-491e-ae39-fa32553748c0",
+              "name": "notification_count",
+              "value": "={{ Number($json.notification_count || 0) }}",
+              "type": "number"
+            },
+            {
+              "id": "6b9eb34f-aa41-4d9b-839d-a80e7475e51b",
+              "name": "last_notification_type",
+              "value": "={{ $json.last_notification_type || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "cf0c7498-08e1-4556-a3ec-66a2c50e4dbb",
+              "name": "default_reviewer_chat_id",
+              "value": "={{ $('02 Set Review SLA Configuration').first().json.default_reviewer_chat_id }}",
+              "type": "string"
+            },
+            {
+              "id": "6fb99d0e-92f0-44ec-a24a-43774c5cb2ea",
+              "name": "escalation_chat_id",
+              "value": "={{ $('02 Set Review SLA Configuration').first().json.escalation_chat_id }}",
+              "type": "string"
+            },
+            {
+              "id": "99fc996a-0cbb-4ecd-b6cb-15bb8e84a3b9",
+              "name": "reminder_interval_minutes",
+              "value": "={{ $('02 Set Review SLA Configuration').first().json.reminder_interval_minutes }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "583a0edf-0bad-4824-af71-0016dd9fb494",
+      "name": "05 Classify Review Notifications",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -820,
+        0
+      ],
+      "parameters": {
+        "language": "python",
+        "pythonCode": "output_items = []\n\nfor item in _items:\n    data = item.get(\"json\", {})\n\n    age_minutes = float(data.get(\"age_minutes\") or 0)\n    sla_minutes = float(data.get(\"sla_minutes\") or 0)\n    is_overdue = bool(data.get(\"is_overdue\", False))\n    assigned_reviewer = str(data.get(\"assigned_reviewer\") or \"\").strip()\n    reviewer_chat_id = str(data.get(\"reviewer_chat_id\") or \"\").strip()\n    notification_count = int(data.get(\"notification_count\") or 0)\n\n    if is_overdue:\n        notification_type = \"escalation\"\n    elif not assigned_reviewer:\n        notification_type = \"unassigned\"\n    elif notification_count == 0:\n        notification_type = \"assignment\"\n    else:\n        notification_type = \"reminder\"\n\n    if notification_type in {\"escalation\", \"unassigned\"}:\n        destination = str(data.get(\"escalation_chat_id\") or \"\").strip()\n    else:\n        destination = reviewer_chat_id or str(data.get(\"default_reviewer_chat_id\") or \"\").strip()\n\n    output_items.append({\n        \"json\": {\n            **data,\n            \"notification_type\": notification_type,\n            \"destination_chat_id\": destination,\n            \"minutes_overdue\": round(max(age_minutes - sla_minutes, 0), 2),\n            \"should_notify\": bool(destination)\n        }\n    })\n\nreturn output_items",
+        "mode": "runOnceForAllItems"
+      }
+    },
+    {
+      "id": "531cb855-e0c6-404b-9575-68266f878425",
+      "name": "06 Check Notification Cooldown",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -580,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n    $1::uuid::text AS review_id,\n    $2::text AS notification_type,\n    $3::text AS destination_chat_id,\n    CASE\n        WHEN NOT $4::BOOLEAN THEN FALSE\n        WHEN NOT EXISTS (\n            SELECT 1\n            FROM audit.review_notification_events\n            WHERE review_id = $1::uuid\n              AND notification_type = $2\n              AND destination_chat_id = $3\n              AND delivery_status = 'sent'\n              AND created_at >= NOW() - ($5::INTEGER * INTERVAL '1 minute')\n        )\n        THEN TRUE\n        ELSE FALSE\n    END AS notification_allowed;",
+        "options": {
+          "queryReplacement": "={{ [String($json.review_id),String($json.notification_type),String($json.destination_chat_id),Boolean($json.should_notify),Number($json.reminder_interval_minutes || 120)] }}"
+        }
+      }
+    },
+    {
+      "id": "edf3664e-5bef-4b62-81e8-3cbd16997fb6",
+      "name": "07 Restore Review Case Context",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -340,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "12f20443-402a-4069-a19f-a401f25eda1e",
+              "name": "review_id",
+              "value": "={{ $('05 Classify Review Notifications').item.json.review_id }}",
+              "type": "string"
+            },
+            {
+              "id": "2aa0178d-79e1-4e11-b280-1e0e16da458d",
+              "name": "request_id",
+              "value": "={{ $('05 Classify Review Notifications').item.json.request_id }}",
+              "type": "string"
+            },
+            {
+              "id": "aff1de2b-8c09-4ea5-ab3d-38b5fb04a701",
+              "name": "conversation_id",
+              "value": "={{ $('05 Classify Review Notifications').item.json.conversation_id }}",
+              "type": "string"
+            },
+            {
+              "id": "daedb32f-4f03-4ff5-9368-c46fc4d0545e",
+              "name": "query_text",
+              "value": "={{ $('05 Classify Review Notifications').item.json.query_text }}",
+              "type": "string"
+            },
+            {
+              "id": "957d5ba0-24f5-4b8f-bebd-b9bce1f7392a",
+              "name": "candidate_answer",
+              "value": "={{ $('05 Classify Review Notifications').item.json.candidate_answer }}",
+              "type": "string"
+            },
+            {
+              "id": "38020bf8-f7cf-4d8f-9381-67266b8af50f",
+              "name": "review_reason",
+              "value": "={{ $('05 Classify Review Notifications').item.json.review_reason }}",
+              "type": "string"
+            },
+            {
+              "id": "1a4c2207-f2b0-4465-b8fb-75e3215852f5",
+              "name": "priority",
+              "value": "={{ $('05 Classify Review Notifications').item.json.priority }}",
+              "type": "string"
+            },
+            {
+              "id": "ea8ccbc5-7aa8-42cc-a8a1-673760c2f422",
+              "name": "assigned_reviewer",
+              "value": "={{ $('05 Classify Review Notifications').item.json.assigned_reviewer }}",
+              "type": "string"
+            },
+            {
+              "id": "9b0653da-770a-4906-8928-50ac29ccb259",
+              "name": "reviewer_display_name",
+              "value": "={{ $('05 Classify Review Notifications').item.json.reviewer_display_name }}",
+              "type": "string"
+            },
+            {
+              "id": "1ed89967-f12e-4434-97f5-430db00112e7",
+              "name": "notification_type",
+              "value": "={{ $json.notification_type }}",
+              "type": "string"
+            },
+            {
+              "id": "9607e2c6-f83a-4586-b82c-03d3dc8b6304",
+              "name": "destination_chat_id",
+              "value": "={{ $json.destination_chat_id }}",
+              "type": "string"
+            },
+            {
+              "id": "91a164c7-0eca-4e97-a4ce-91ee519e338a",
+              "name": "notification_allowed",
+              "value": "={{ Boolean($json.notification_allowed) }}",
+              "type": "boolean"
+            },
+            {
+              "id": "83eff812-4c95-4f15-826b-93be6eb94d97",
+              "name": "age_minutes",
+              "value": "={{ $('05 Classify Review Notifications').item.json.age_minutes }}",
+              "type": "number"
+            },
+            {
+              "id": "3924f237-adc9-4f41-9e9e-af627a95c32c",
+              "name": "sla_minutes",
+              "value": "={{ $('05 Classify Review Notifications').item.json.sla_minutes }}",
+              "type": "number"
+            },
+            {
+              "id": "0ef57d68-c66f-4930-8c9c-1885a88e57a5",
+              "name": "minutes_overdue",
+              "value": "={{ $('05 Classify Review Notifications').item.json.minutes_overdue }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "851b7d1d-e02e-4529-a2f8-701e205d519d",
+      "name": "08 Notification Allowed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -100,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "9332c38b-89d8-4b9c-a92c-610a568d7b97",
+              "leftValue": "={{ $json.notification_allowed }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "47ea8cc9-a402-4539-9f41-b1df4d558f8e",
+      "name": "09A Build Reviewer Notification",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        140,
+        -100
+      ],
+      "parameters": {
+        "language": "python",
+        "pythonCode": "data = _items[0][\"json\"]\n\nnotification_type = str(data.get(\"notification_type\") or \"\")\npriority = str(data.get(\"priority\") or \"normal\").upper()\n\ntitle_map = {\n    \"assignment\": \"New review case assigned\",\n    \"reminder\": \"Review case reminder\",\n    \"escalation\": \"OVERDUE review case escalation\",\n    \"unassigned\": \"Unassigned review case\"\n}\n\nlines = [\n    title_map.get(notification_type, \"Review case notification\"),\n    \"\",\n    \"Priority: \" + priority,\n    \"Request ID: \" + str(data.get(\"request_id\") or \"\"),\n    \"Reviewer: \" + str(data.get(\"reviewer_display_name\") or \"Unassigned\"),\n    \"Age: \" + str(round(float(data.get(\"age_minutes\") or 0), 1)) + \" minutes\",\n    \"SLA: \" + str(int(float(data.get(\"sla_minutes\") or 0))) + \" minutes\"\n]\n\nif notification_type == \"escalation\":\n    lines.append(\n        \"Overdue by: \" +\n        str(round(float(data.get(\"minutes_overdue\") or 0), 1)) +\n        \" minutes\"\n    )\n\nlines.extend([\n    \"\",\n    \"Question:\",\n    str(data.get(\"query_text\") or \"\"),\n    \"\",\n    \"Review reason:\",\n    str(data.get(\"review_reason\") or \"\")\n])\n\ncandidate = str(data.get(\"candidate_answer\") or \"\").strip()\nif candidate:\n    preview = candidate[:700]\n    if len(candidate) > 700:\n        preview += \"...\"\n    lines.extend([\"\", \"Candidate answer:\", preview])\n\nreturn [{\"json\": {**data, \"notification_message\": \"\\n\".join(lines)}}]",
+        "mode": "runOnceForAllItems"
+      }
+    },
+    {
+      "id": "8bb64330-8a7e-4629-9135-208cba28cc0f",
+      "name": "09B Skip Duplicate Notification",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        140,
+        140
+      ],
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "93e36af0-b662-4447-b15e-bafef62ffb38",
+              "name": "delivery_status",
+              "value": "skipped",
+              "type": "string"
+            },
+            {
+              "id": "60d63508-9135-46d1-89d2-fd3ba2cf049a",
+              "name": "telegram_message_id",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "dd1f12df-68a3-4520-9625-2f4f99f510e6",
+              "name": "delivery_error",
+              "value": "cooldown_or_missing_destination",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "2fa93671-7ade-4d9a-8b80-d042ec47dbbb",
+      "name": "10 Send Review Notification",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        380,
+        -100
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $json.destination_chat_id }}",
+        "text": "={{ $json.notification_message }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "disableWebPagePreview": true
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "25aa9921-52df-4982-84e7-d5046c573dd3",
+      "name": "11A Normalise Notification Delivery",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        620,
+        -100
+      ],
+      "parameters": {
+        "language": "python",
+        "pythonCode": "output = []\n\nfor item in _items:\n    data = item.get(\"json\", {})\n    result = data.get(\"result\") if isinstance(data.get(\"result\"), dict) else data\n    message_id = \"\"\n    if isinstance(result, dict):\n        message_id = str(result.get(\"message_id\") or \"\")\n\n    error = data.get(\"error\") or \"\"\n    status = \"sent\" if message_id and not error else \"failed\"\n\n    output.append({\n        \"json\": {\n            \"delivery_status\": status,\n            \"telegram_message_id\": message_id,\n            \"delivery_error\": str(error or \"\")\n        }\n    })\n\nreturn output",
+        "mode": "runOnceForAllItems"
+      }
+    },
+    {
+      "id": "b53efaa7-f907-4b83-a04e-586bd1e61f63",
+      "name": "11B Merge Notification Outcomes",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        860,
+        20
+      ],
+      "parameters": {
+        "mode": "append",
+        "numberInputs": 2
+      }
+    },
+    {
+      "id": "fbfd90ff-de71-4462-b70d-d4de77e3d02a",
+      "name": "12 Restore Notification Audit Context",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1100,
+        20
+      ],
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d1c4acd1-d0f0-47f0-aa03-555ed7cfa04c",
+              "name": "review_id",
+              "value": "={{ $('07 Restore Review Case Context').first().json.review_id }}",
+              "type": "string"
+            },
+            {
+              "id": "3033407f-440b-45d5-be1e-56af855ff252",
+              "name": "request_id",
+              "value": "={{ $('07 Restore Review Case Context').first().json.request_id }}",
+              "type": "string"
+            },
+            {
+              "id": "7914cbc8-54a2-4018-94c1-81242ecd4cdf",
+              "name": "conversation_id",
+              "value": "={{ $('07 Restore Review Case Context').first().json.conversation_id }}",
+              "type": "string"
+            },
+            {
+              "id": "ff17ac61-2d63-4f74-b774-8a8113139080",
+              "name": "priority",
+              "value": "={{ $('07 Restore Review Case Context').first().json.priority }}",
+              "type": "string"
+            },
+            {
+              "id": "aff8fd1d-1f64-42a3-b7f3-89be909caf0b",
+              "name": "assigned_reviewer",
+              "value": "={{ $('07 Restore Review Case Context').first().json.assigned_reviewer }}",
+              "type": "string"
+            },
+            {
+              "id": "5e1c74ab-af81-49ba-b6bd-74e9f4505f8e",
+              "name": "notification_type",
+              "value": "={{ $('07 Restore Review Case Context').first().json.notification_type }}",
+              "type": "string"
+            },
+            {
+              "id": "d0cf39c2-da75-4b60-b4bc-95fb631646ef",
+              "name": "destination_chat_id",
+              "value": "={{ $('07 Restore Review Case Context').first().json.destination_chat_id }}",
+              "type": "string"
+            },
+            {
+              "id": "15987f41-3707-4a47-ae88-1c065a945e3a",
+              "name": "age_minutes",
+              "value": "={{ $('07 Restore Review Case Context').first().json.age_minutes }}",
+              "type": "number"
+            },
+            {
+              "id": "6f0d4b51-08b1-4f58-95d7-f2eeeda324eb",
+              "name": "sla_minutes",
+              "value": "={{ $('07 Restore Review Case Context').first().json.sla_minutes }}",
+              "type": "number"
+            },
+            {
+              "id": "6354e384-323e-4baa-8431-96670d2fe2b1",
+              "name": "minutes_overdue",
+              "value": "={{ $('07 Restore Review Case Context').first().json.minutes_overdue }}",
+              "type": "number"
+            },
+            {
+              "id": "6cc066da-f8b3-432e-8b27-b768a669e788",
+              "name": "delivery_status",
+              "value": "={{ $json.delivery_status }}",
+              "type": "string"
+            },
+            {
+              "id": "7369698d-8e5a-4b8c-9b38-e7aefa3f4005",
+              "name": "telegram_message_id",
+              "value": "={{ $json.telegram_message_id || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "3a301a38-949c-4f87-a032-a4119c6e4d76",
+              "name": "delivery_error",
+              "value": "={{ $json.delivery_error || '' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "06094f34-6008-402a-b19c-d3018317aaea",
+      "name": "13 Record Review Notification Audit",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1340,
+        20
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO audit.review_notification_events (\n    workflow_execution_id,\n    review_id,\n    request_id,\n    conversation_id,\n    priority,\n    assigned_reviewer,\n    notification_type,\n    destination_chat_id,\n    age_minutes,\n    sla_minutes,\n    minutes_overdue,\n    delivery_status,\n    telegram_message_id,\n    delivery_error,\n    created_at\n)\nVALUES (\n    $1,$2::uuid,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,NOW()\n)\nRETURNING\n    review_notification_event_id::text AS review_notification_event_id,\n    review_id::text AS review_id,\n    request_id,\n    notification_type,\n    destination_chat_id,\n    delivery_status,\n    telegram_message_id,\n    delivery_error;",
+        "options": {
+          "queryReplacement": "={{ [String($execution.id),String($json.review_id),String($json.request_id),String($json.conversation_id),String($json.priority),String($json.assigned_reviewer || ''),String($json.notification_type),String($json.destination_chat_id || ''),Number($json.age_minutes || 0),Number($json.sla_minutes || 0),Number($json.minutes_overdue || 0),String($json.delivery_status),String($json.telegram_message_id || ''),String($json.delivery_error || '')] }}"
+        }
+      }
+    },
+    {
+      "id": "e1d050fe-298c-4e02-91bb-408be1786832",
+      "name": "14 Aggregate Notification Results",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        1580,
+        20
+      ],
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "notification_results",
+        "options": {}
+      }
+    },
+    {
+      "id": "8309793e-7e58-4603-8e9b-f9d3af79e0c2",
+      "name": "15 Build SLA Notification Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1820,
+        20
+      ],
+      "parameters": {
+        "language": "python",
+        "pythonCode": "data = _items[0].get(\"json\", {})\nresults = data.get(\"notification_results\") or []\n\nsent = 0\nfailed = 0\nskipped = 0\n\nfor result in results:\n    if not isinstance(result, dict):\n        continue\n    status = str(result.get(\"delivery_status\") or \"\")\n    if status == \"sent\":\n        sent += 1\n    elif status == \"failed\":\n        failed += 1\n    elif status == \"skipped\":\n        skipped += 1\n\nreturn [{\n    \"json\": {\n        \"success\": failed == 0,\n        \"status\": \"completed\" if failed == 0 else \"completed_with_failures\",\n        \"cases_processed\": len(results),\n        \"notifications_sent\": sent,\n        \"notifications_failed\": failed,\n        \"notifications_skipped\": skipped,\n        \"notification_results\": results,\n        \"completed_at\": \"\"\n    }\n}]",
+        "mode": "runOnceForAllItems"
+      }
+    },
+    {
+      "id": "4dc5dc6f-c8ad-45c8-833c-d49e58aecf96",
+      "name": "16 Return SLA Monitor Result",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2060,
+        20
+      ],
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f5e585ba-1fb5-4b8d-be12-4142d86d6623",
+              "name": "success",
+              "value": "={{ $json.success }}",
+              "type": "boolean"
+            },
+            {
+              "id": "b1d60708-92df-4269-b423-f7a66e565175",
+              "name": "status",
+              "value": "={{ $json.status }}",
+              "type": "string"
+            },
+            {
+              "id": "6c084ea3-af16-4c07-aed0-25fb494435ed",
+              "name": "cases_processed",
+              "value": "={{ $json.cases_processed }}",
+              "type": "number"
+            },
+            {
+              "id": "286f3f79-4bb9-4a85-8473-02e66ce5e83d",
+              "name": "notifications_sent",
+              "value": "={{ $json.notifications_sent }}",
+              "type": "number"
+            },
+            {
+              "id": "c7d48a86-f02e-459d-a435-13a25f45e6bf",
+              "name": "notifications_failed",
+              "value": "={{ $json.notifications_failed }}",
+              "type": "number"
+            },
+            {
+              "id": "04f5098a-0593-4860-806d-6c67c600c0fb",
+              "name": "notifications_skipped",
+              "value": "={{ $json.notifications_skipped }}",
+              "type": "number"
+            },
+            {
+              "id": "3c95b737-153b-4233-af67-f8987d77778c",
+              "name": "notification_results",
+              "value": "={{ $json.notification_results }}",
+              "type": "array"
+            },
+            {
+              "id": "faac7524-e370-4879-b366-3642a6f4a599",
+              "name": "completed_at",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "6e1675e4-eebc-4619-ad80-70da1329db9c",
+      "name": "IMPORTANT \u2014 Configure After Import",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -1780,
+        -700
+      ],
+      "parameters": {
+        "content": "## Review Notifications & SLA \u2014 Fresh Overhaul\n\nAfter importing:\n1. Run the SQL file first.\n2. Select Postgres credential on Nodes 03, 06 and 13.\n3. Select Telegram credential on Node 10.\n4. Replace both chat-ID placeholders in Node 02.\n5. Add reviewers to boardroom.reviewers.\n6. Default schedule: every 15 minutes.\n7. SLA defaults:\n   critical = 60 minutes\n   high = 240 minutes\n   normal/low = 1440 minutes\n8. Duplicate alerts are suppressed by cooldown.",
+        "height": 430,
+        "width": 650
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "01A Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "02 Set Review SLA Configuration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "01B Review SLA Schedule": {
+      "main": [
+        [
+          {
+            "node": "02 Set Review SLA Configuration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "02 Set Review SLA Configuration": {
+      "main": [
+        [
+          {
+            "node": "03 Fetch Pending Review Cases",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "03 Fetch Pending Review Cases": {
+      "main": [
+        [
+          {
+            "node": "04 Attach SLA Notification Configuration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "04 Attach SLA Notification Configuration": {
+      "main": [
+        [
+          {
+            "node": "05 Classify Review Notifications",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "05 Classify Review Notifications": {
+      "main": [
+        [
+          {
+            "node": "06 Check Notification Cooldown",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "06 Check Notification Cooldown": {
+      "main": [
+        [
+          {
+            "node": "07 Restore Review Case Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "07 Restore Review Case Context": {
+      "main": [
+        [
+          {
+            "node": "08 Notification Allowed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "08 Notification Allowed?": {
+      "main": [
+        [
+          {
+            "node": "09A Build Reviewer Notification",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "09B Skip Duplicate Notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "09A Build Reviewer Notification": {
+      "main": [
+        [
+          {
+            "node": "10 Send Review Notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "10 Send Review Notification": {
+      "main": [
+        [
+          {
+            "node": "11A Normalise Notification Delivery",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "11A Normalise Notification Delivery": {
+      "main": [
+        [
+          {
+            "node": "11B Merge Notification Outcomes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "09B Skip Duplicate Notification": {
+      "main": [
+        [
+          {
+            "node": "11B Merge Notification Outcomes",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "11B Merge Notification Outcomes": {
+      "main": [
+        [
+          {
+            "node": "12 Restore Notification Audit Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "12 Restore Notification Audit Context": {
+      "main": [
+        [
+          {
+            "node": "13 Record Review Notification Audit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "13 Record Review Notification Audit": {
+      "main": [
+        [
+          {
+            "node": "14 Aggregate Notification Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "14 Aggregate Notification Results": {
+      "main": [
+        [
+          {
+            "node": "15 Build SLA Notification Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "15 Build SLA Notification Summary": {
+      "main": [
+        [
+          {
+            "node": "16 Return SLA Monitor Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "versionId": "4b9fd7ac-eb2a-4f44-897a-c80ad66108af",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

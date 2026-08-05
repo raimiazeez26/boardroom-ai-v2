@@ -1,0 +1,1729 @@
+{
+  "name": "Boardroom AI v2 — Evidence Verification — Fresh Overhaul",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "query"
+            },
+            {
+              "name": "agent_name"
+            },
+            {
+              "name": "agent_role"
+            },
+            {
+              "name": "access_level"
+            },
+            {
+              "name": "document_category"
+            },
+            {
+              "name": "top_k",
+              "type": "number"
+            },
+            {
+              "name": "minimum_score",
+              "type": "number"
+            },
+            {
+              "name": "conversation_id"
+            },
+            {
+              "name": "request_id"
+            },
+            {
+              "name": "response_style"
+            }
+          ]
+        }
+      },
+      "id": "c1dd45a6-4693-4f89-8dc4-6b7ef9a405b7",
+      "name": "01 Verification Input",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        32,
+        624
+      ]
+    },
+    {
+      "parameters": {
+        "language": "pythonNative",
+        "pythonCode": "data = _items[0][\"json\"]\n\ndef clean(v):\n    if v is None:\n        return \"\"\n    return str(v).strip()\n\nquery = clean(data.get(\"query\"))\nif not query:\n    raise ValueError(\"query is required\")\n\ntry:\n    top_k = int(data.get(\"top_k\") or 8)\nexcept Exception:\n    top_k = 8\ntop_k = max(1, min(top_k, 20))\n\ntry:\n    minimum_score = float(data.get(\"minimum_score\") or 0)\nexcept Exception:\n    minimum_score = 0.0\nminimum_score = max(0.0, min(minimum_score, 1.0))\n\naccess_level = clean(data.get(\"access_level\")).lower() or \"internal\"\nif access_level not in {\"public\",\"internal\",\"confidential\",\"restricted\"}:\n    raise ValueError(\"Invalid access_level: \" + access_level)\n\nresponse_style = clean(data.get(\"response_style\")).lower() or \"concise\"\nif response_style not in {\"concise\",\"detailed\",\"executive\",\"technical\"}:\n    response_style = \"concise\"\n\nreturn [{\"json\": {\n    \"query\": query,\n    \"agent_name\": clean(data.get(\"agent_name\")) or \"Boardroom Specialist\",\n    \"agent_role\": clean(data.get(\"agent_role\")) or \"Internal knowledge specialist\",\n    \"access_level\": access_level,\n    \"document_category\": clean(data.get(\"document_category\")).lower(),\n    \"top_k\": top_k,\n    \"minimum_score\": minimum_score,\n    \"conversation_id\": clean(data.get(\"conversation_id\")),\n    \"request_id\": clean(data.get(\"request_id\")),\n    \"response_style\": response_style\n}}]"
+      },
+      "id": "243d8a5b-cc86-4fde-95d3-944d3d76afa9",
+      "name": "02 Validate Verification Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        624
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "94dbd9a5-fc94-47e4-a8b8-6469452906d0",
+              "name": "query",
+              "value": "={{ $json.query }}",
+              "type": "string"
+            },
+            {
+              "id": "33264d26-f677-47b9-929f-e13e391efb2c",
+              "name": "agent_name",
+              "value": "={{ $json.agent_name }}",
+              "type": "string"
+            },
+            {
+              "id": "2f9cd3d9-2bd9-4ce8-91fc-ea31f772b2ad",
+              "name": "agent_role",
+              "value": "={{ $json.agent_role }}",
+              "type": "string"
+            },
+            {
+              "id": "f371a4a9-cb8b-415b-821f-456801858862",
+              "name": "access_level",
+              "value": "={{ $json.access_level }}",
+              "type": "string"
+            },
+            {
+              "id": "c54c2855-e1ac-498b-bc00-fdc060e4f193",
+              "name": "document_category",
+              "value": "={{ $json.document_category }}",
+              "type": "string"
+            },
+            {
+              "id": "2589308a-cb22-4502-ac2d-4dd4fb0d027c",
+              "name": "top_k",
+              "value": "={{ $json.top_k }}",
+              "type": "number"
+            },
+            {
+              "id": "522c20c9-ea45-4685-b98e-bdda2e402799",
+              "name": "minimum_score",
+              "value": "={{ $json.minimum_score }}",
+              "type": "number"
+            },
+            {
+              "id": "d5e6edf6-fab7-4f41-bf78-65ac061c38b0",
+              "name": "conversation_id",
+              "value": "={{ $json.conversation_id }}",
+              "type": "string"
+            },
+            {
+              "id": "e781ac96-f253-41c1-a04a-0b5240278b6b",
+              "name": "request_id",
+              "value": "={{ $json.request_id }}",
+              "type": "string"
+            },
+            {
+              "id": "0a76a013-adee-471d-8591-dcfeb3563d8a",
+              "name": "response_style",
+              "value": "={{ $json.response_style }}",
+              "type": "string"
+            },
+            {
+              "id": "4fb6f131-b961-4341-b3b4-7bc1ba34b80b",
+              "name": "verification_started_at",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "d4fe2984-ebdd-4645-938f-12c54347ea9e",
+      "name": "03 Add Verification Timestamp",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        464,
+        624
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "h1xFXhvmDJE5bANX",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/h1xFXhvmDJE5bANX",
+          "cachedResultName": "Boardroom AI v2 — Specialist Agent — Fresh Overhaul"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "query": "={{ $json.query }}",
+            "agent_name": "={{ $json.agent_name }}",
+            "agent_role": "={{ $json.agent_role }}",
+            "access_level": "={{ $json.access_level }}",
+            "document_category": "={{ $json.document_category }}",
+            "top_k": "={{ $json.top_k }}",
+            "minimum_score": "={{ $json.minimum_score }}",
+            "conversation_id": "={{ $json.conversation_id }}",
+            "request_id": "={{ $json.request_id }}",
+            "response_style": "={{ $json.response_style }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "query",
+              "displayName": "query",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "agent_name",
+              "displayName": "agent_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "agent_role",
+              "displayName": "agent_role",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "access_level",
+              "displayName": "access_level",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "document_category",
+              "displayName": "document_category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "top_k",
+              "displayName": "top_k",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "number"
+            },
+            {
+              "id": "minimum_score",
+              "displayName": "minimum_score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "number"
+            },
+            {
+              "id": "conversation_id",
+              "displayName": "conversation_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "request_id",
+              "displayName": "request_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "response_style",
+              "displayName": "response_style",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "574426b0-4427-4e1c-b2d8-c11918a8a00d",
+      "name": "04 Call Specialist Agent",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        704,
+        512
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "71066e88-1f63-4486-84a0-78964751bc35",
+              "leftValue": "={{\n  ['grounded_response', 'review_required'].includes($('04 Call Specialist Agent').item.json.status)\n  && String($('04 Call Specialist Agent').item.json.answer || '').trim().length > 0\n}}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "f1922bd6-9b74-43d1-8f44-07705bbc29d3",
+      "name": "05 Specialist Response Available?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1152,
+        512
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "2192b37a-1be7-4943-b3e9-9ef9cdb25642",
+              "name": "success",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "0f18378c-79fa-40a2-8c2f-213c297d8ea7",
+              "name": "status",
+              "value": "specialist_response_unavailable",
+              "type": "string"
+            },
+            {
+              "id": "14ec0bbf-e4b2-42b0-a066-4685d8468bd5",
+              "name": "approved_answer",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "3e39b761-3a82-4a7a-b6d6-84c992236ecb",
+              "name": "reason",
+              "value": "The Specialist Agent did not return a verifiable answer.",
+              "type": "string"
+            },
+            {
+              "id": "b0b16173-043b-4a53-94f5-61980afb0458",
+              "name": "requires_human_review",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "ca7167c3-0e39-44c9-8588-d603f05696e7",
+              "name": "completed_at",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "f26e6e89-a84d-42c7-98d4-bb53f84e3015",
+      "name": "06A Return Specialist Failure",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1392,
+        784
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "572b25c2-8be4-4f55-83d1-0675320f3d43",
+              "name": "specialist_status",
+              "value": "={{ $json.status }}",
+              "type": "string"
+            },
+            {
+              "id": "0f52f390-1491-4e54-ae98-f5f57e533d82",
+              "name": "specialist_answer",
+              "value": "={{ $json.answer }}",
+              "type": "string"
+            },
+            {
+              "id": "af17b77d-6897-4908-b36d-93286a127df4",
+              "name": "specialist_confidence",
+              "value": "={{ Number($json.confidence || 0) }}",
+              "type": "number"
+            },
+            {
+              "id": "e9c8a80f-aedc-4491-be83-0a1c5f8a93d0",
+              "name": "specialist_used_evidence_ids",
+              "value": "={{ $json.used_evidence_ids || [] }}",
+              "type": "array"
+            },
+            {
+              "id": "da642571-9870-4737-a7ce-5e3ee73df8fa",
+              "name": "specialist_used_source_ids",
+              "value": "={{ $json.used_source_ids || [] }}",
+              "type": "array"
+            },
+            {
+              "id": "f8d1d63b-8315-4fa3-a17c-1cc05cebbdc8",
+              "name": "specialist_unsupported_claims",
+              "value": "={{ $json.unsupported_claims || [] }}",
+              "type": "array"
+            },
+            {
+              "id": "a9d43791-ddef-4491-8936-d5b95c036aa3",
+              "name": "specialist_known_data_gaps",
+              "value": "={{ $json.known_data_gaps || [] }}",
+              "type": "array"
+            },
+            {
+              "id": "336ccb07-ed05-4a96-80bb-0c1ac833e9b6",
+              "name": "specialist_grounding_valid",
+              "value": "={{ Boolean($json.grounding_valid) }}",
+              "type": "boolean"
+            },
+            {
+              "id": "0c43f6dd-3b59-498b-bf79-3eb930f9902e",
+              "name": "specialist_requires_human_review",
+              "value": "={{ Boolean($json.requires_human_review) }}",
+              "type": "boolean"
+            },
+            {
+              "id": "121c4686-4a77-4673-a1ff-96f458ceb1b9",
+              "name": "retrieval_event_id",
+              "value": "={{ $json.retrieval_event_id || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "8241a552-eee0-4050-983d-a0a6fb82b971",
+              "name": "specialist_event_id",
+              "value": "={{ $json.specialist_event_id || '' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "f8c53fdb-3b37-410c-aa0d-20e4852aff94",
+      "name": "06B Preserve Specialist Response",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1392,
+        464
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "LZKo2WNtYWHaKFbu",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/LZKo2WNtYWHaKFbu",
+          "cachedResultName": "Boardroom AI v2 — Knowledge Retrieval — Fresh Overhaul"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "query": "={{ $('03 Add Verification Timestamp').item.json.query }}",
+            "access_level": "={{ $('03 Add Verification Timestamp').item.json.access_level }}",
+            "document_category": "={{ $('03 Add Verification Timestamp').item.json.document_category }}",
+            "top_k": "={{ $('03 Add Verification Timestamp').item.json.top_k }}",
+            "minimum_score": "={{ $('03 Add Verification Timestamp').item.json.minimum_score }}",
+            "conversation_id": "={{ $('03 Add Verification Timestamp').item.json.conversation_id }}",
+            "request_id": "={{ $('03 Add Verification Timestamp').item.json.request_id }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "query",
+              "displayName": "query",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "access_level",
+              "displayName": "access_level",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "document_category",
+              "displayName": "document_category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "top_k",
+              "displayName": "top_k",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "number",
+              "removed": false
+            },
+            {
+              "id": "minimum_score",
+              "displayName": "minimum_score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "number",
+              "removed": false
+            },
+            {
+              "id": "conversation_id",
+              "displayName": "conversation_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "request_id",
+              "displayName": "request_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "aee174f7-4bec-4fe2-8df7-b0552de2b025",
+      "name": "07 Call Knowledge Retrieval Again",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1632,
+        464
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "ad495948-f9db-42dc-b7bb-12c81c9af2c0",
+              "leftValue": "={{ $json.status === 'evidence_found' && Number($json.evidence_count || 0) > 0 }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "ba3cb934-5359-4d55-9c1d-013c26aefebc",
+      "name": "08 Verification Evidence Available?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1872,
+        464
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "37f999cc-9345-4b11-bcc0-2163d9d6320b",
+              "name": "success",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "b9dd6d73-e951-49d7-8e62-b296b3e0d547",
+              "name": "status",
+              "value": "verification_evidence_unavailable",
+              "type": "string"
+            },
+            {
+              "id": "b56e44db-bb35-447a-ace8-2f79e82c17b7",
+              "name": "approved_answer",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "ce9a1c15-1227-408d-b70f-a102f8af0c50",
+              "name": "original_answer",
+              "value": "={{ $('06B Preserve Specialist Response').first().json.specialist_answer }}",
+              "type": "string"
+            },
+            {
+              "id": "85ff85a6-161b-4169-9b7f-67d08af8a1dd",
+              "name": "requires_human_review",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "67076bfb-1ea5-4ae3-ad35-0ac94ece2fe2",
+              "name": "reason",
+              "value": "Independent verification could not retrieve evidence.",
+              "type": "string"
+            },
+            {
+              "id": "43231b76-ba2f-4355-b7c2-fdcdaa91fe23",
+              "name": "completed_at",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "1d61dca3-6a55-477d-bef8-0014353fcf6e",
+      "name": "09A Return Verification No Evidence",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2112,
+        720
+      ]
+    },
+    {
+      "parameters": {
+        "language": "pythonNative",
+        "pythonCode": "data = _items[0][\"json\"]\n\nevidence = data.get(\"evidence\") or []\nsources = data.get(\"source_registry\") or []\n\ne_lines = []\nfor e in evidence:\n    if not isinstance(e, dict):\n        continue\n    e_lines.append(\n        \"[\" + str(e.get(\"evidence_id\") or \"\") + \"] \"\n        + \"Source \" + str(e.get(\"source_id\") or \"\") + \" | \"\n        + str(e.get(\"document_name\") or \"\") + \"\\n\"\n        + str(e.get(\"page_content\") or \"\")\n    )\n\ns_lines = []\nfor s in sources:\n    if not isinstance(s, dict):\n        continue\n    s_lines.append(\n        str(s.get(\"source_id\") or \"\") + \": \"\n        + str(s.get(\"document_name\") or \"\")\n        + \" | category=\" + str(s.get(\"document_category\") or \"\")\n        + \" | version=\" + str(s.get(\"document_version\") or \"\")\n    )\n\nreturn [{\"json\": {\n    **data,\n    \"verification_evidence_text\": \"\\n\\n\".join(e_lines),\n    \"verification_source_text\": \"\\n\".join(s_lines)\n}}]"
+      },
+      "id": "12d65f30-5dee-4f83-8bbd-63db512aaeb8",
+      "name": "09B Prepare Verification Context",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2112,
+        448
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "fd75e8be-b244-4dff-ac21-d9328f45cd16",
+              "name": "verification_prompt",
+              "value": "={{ `You are an independent evidence verifier.\n\nUSER QUESTION:\n${$('03 Add Verification Timestamp').first().json.query}\n\nSPECIALIST ANSWER:\n${$('06B Preserve Specialist Response').first().json.specialist_answer}\n\nSPECIALIST DECLARED EVIDENCE IDS:\n${JSON.stringify($('06B Preserve Specialist Response').first().json.specialist_used_evidence_ids)}\n\nSPECIALIST DECLARED SOURCE IDS:\n${JSON.stringify($('06B Preserve Specialist Response').first().json.specialist_used_source_ids)}\n\nINDEPENDENT VERIFIED SOURCES:\n${$json.verification_source_text}\n\nINDEPENDENT VERIFIED EVIDENCE:\n${$json.verification_evidence_text}\n\nTASK:\n1. Break the specialist answer into material factual claims.\n2. For each claim, decide whether it is fully supported, partially supported, unsupported, or contradicted.\n3. Accept only evidence IDs that exist above.\n4. Check that inline [E#] citations actually support the nearby claim.\n5. Do not use outside knowledge.\n6. Produce a corrected answer only when a small correction can be made entirely from the evidence.\n7. Return valid JSON only, without markdown fences.\n\nCORRECTED ANSWER REQUIREMENTS:\n\nWhen verdict is approved_with_corrections, corrected_answer must include inline evidence citations such as [E5].\n\nEvery material factual claim in corrected_answer must be followed by one or more valid evidence IDs.\n\nExample:\n\"Clients may request a refund within 30 calendar days of the original invoice date [E5]. Requests after 30 days require written approval from the Head of Customer Success and Finance Manager [E5].\"\n\nDo not remove valid citations when correcting the answer.\n\nReturn exactly:\n{\n  \"verdict\": \"approved|approved_with_corrections|review_required|rejected\",\n  \"verification_score\": 0.0,\n  \"claim_checks\": [\n    {\n      \"claim\": \"text\",\n      \"status\": \"supported|partially_supported|unsupported|contradicted\",\n      \"supporting_evidence_ids\": [\"E1\"],\n      \"explanation\": \"brief reason\"\n    }\n  ],\n  \"invalid_citations\": [],\n  \"unsupported_claims\": [],\n  \"contradictions\": [],\n  \"corrected_answer\": \"\",\n  \"known_data_gaps\": [],\n  \"requires_human_review\": false\n}\n\nSet verification_score between 0 and 1.\nUse approved only when every material claim is supported and citations are valid.\nUse rejected for materially contradicted or fabricated answers.` }}",
+              "type": "string"
+            },
+            {
+              "id": "47732e00-a36b-4ab5-b7c6-0dca792cf889",
+              "name": "evidence",
+              "value": "={{ $json.evidence }}",
+              "type": "array"
+            },
+            {
+              "id": "a6b52041-12dc-47f5-84ce-4a86d52a73d5",
+              "name": "source_registry",
+              "value": "={{ $json.source_registry }}",
+              "type": "array"
+            },
+            {
+              "id": "f499c7fd-aad9-437b-818e-a32734a300fc",
+              "name": "verification_retrieval_event_id",
+              "value": "={{ $json.retrieval_event_id }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "f6f8b409-fa16-403a-8424-2579071579e8",
+      "name": "10 Build Verification Prompt",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2352,
+        448
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.verification_prompt }}",
+        "messages": {
+          "messageValues": []
+        },
+        "batching": {}
+      },
+      "id": "e3d92074-6b72-4839-898c-87bdfbe41da2",
+      "name": "11 Generate Verification Verdict",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.7,
+      "position": [
+        2592,
+        448
+      ]
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.0-flash",
+        "options": {
+          "maxOutputTokens": 2500,
+          "temperature": 0
+        }
+      },
+      "id": "622b2ba4-05f7-4120-9ea8-9508be8e78a5",
+      "name": "11A Gemini Verification Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        2592,
+        704
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "o78hvoINWXHD8mps",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      },
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "language": "python",
+        "pythonCode": "data = _items[0][\"json\"]\nraw = data.get(\"text\") or data.get(\"output\") or data.get(\"response\") or data.get(\"content\") or \"\"\n\nif isinstance(raw, dict):\n    parsed = raw\nelse:\n    t = str(raw).strip()\n    if t.startswith(\"```\"):\n        t = t.replace(\"```json\",\"\",1).replace(\"```\",\"\").strip()\n    try:\n        parsed = json.loads(t)\n    except Exception:\n        parsed = {\n            \"verdict\":\"review_required\",\n            \"verification_score\":0,\n            \"claim_checks\":[],\n            \"invalid_citations\":[],\n            \"unsupported_claims\":[\"Verifier output was not valid JSON.\"],\n            \"contradictions\":[],\n            \"corrected_answer\":\"\",\n            \"known_data_gaps\":[],\n            \"requires_human_review\":True\n        }\n\ndef arr(v):\n    return v if isinstance(v,list) else []\n\nverdict = str(parsed.get(\"verdict\") or \"review_required\").strip().lower()\nif verdict not in {\"approved\",\"approved_with_corrections\",\"review_required\",\"rejected\"}:\n    verdict = \"review_required\"\n\ntry:\n    score = float(parsed.get(\"verification_score\") or 0)\nexcept Exception:\n    score = 0.0\nscore = max(0.0,min(score,1.0))\n\nreturn [{\"json\":{\n    \"verdict\":verdict,\n    \"verification_score\":score,\n    \"claim_checks\":arr(parsed.get(\"claim_checks\")),\n    \"invalid_citations\":arr(parsed.get(\"invalid_citations\")),\n    \"unsupported_claims\":arr(parsed.get(\"unsupported_claims\")),\n    \"contradictions\":arr(parsed.get(\"contradictions\")),\n    \"corrected_answer\":str(parsed.get(\"corrected_answer\") or \"\").strip(),\n    \"known_data_gaps\":arr(parsed.get(\"known_data_gaps\")),\n    \"requires_human_review\":bool(parsed.get(\"requires_human_review\",False)),\n    \"raw_verifier_output\":raw\n}}]"
+      },
+      "id": "5433a8dc-ca63-40f0-83eb-3c8728246395",
+      "name": "12 Parse Verification Verdict",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2896,
+        256
+      ],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ca951749-8b7e-41dd-ac55-9258789fcbdc",
+              "name": "verdict",
+              "value": "={{ $json.verdict }}",
+              "type": "string"
+            },
+            {
+              "id": "cf2d3145-aeee-47e4-a823-8867c3b46ebb",
+              "name": "verification_score",
+              "value": "={{ $json.verification_score }}",
+              "type": "number"
+            },
+            {
+              "id": "8c5a96c5-e2ac-4dc8-9c8f-c0db9b3ac77f",
+              "name": "claim_checks",
+              "value": "={{ $json.claim_checks }}",
+              "type": "array"
+            },
+            {
+              "id": "feee35ee-5284-4abc-89ff-9a9a6ccb0055",
+              "name": "invalid_citations",
+              "value": "={{ $json.invalid_citations }}",
+              "type": "array"
+            },
+            {
+              "id": "b2264a59-8fad-4811-a428-ab90fd87fea9",
+              "name": "unsupported_claims",
+              "value": "={{ $json.unsupported_claims }}",
+              "type": "array"
+            },
+            {
+              "id": "63ce1c52-84e8-4373-941e-fd4242a4daac",
+              "name": "contradictions",
+              "value": "={{ $json.contradictions }}",
+              "type": "array"
+            },
+            {
+              "id": "f9e18708-0963-4e00-adb2-4b54ea7a9027",
+              "name": "corrected_answer",
+              "value": "={{ $json.corrected_answer }}",
+              "type": "string"
+            },
+            {
+              "id": "42b7161c-72a8-4be3-833a-a534757c7894",
+              "name": "known_data_gaps",
+              "value": "={{ $json.known_data_gaps }}",
+              "type": "array"
+            },
+            {
+              "id": "deab76dd-4a6e-4526-aeae-c2cc63380d34",
+              "name": "requires_human_review",
+              "value": "={{ $json.requires_human_review }}",
+              "type": "boolean"
+            },
+            {
+              "id": "562c9e0d-3fca-464d-8db8-930fe9d1839d",
+              "name": "evidence",
+              "value": "={{ $('10 Build Verification Prompt').first().json.evidence }}",
+              "type": "array"
+            },
+            {
+              "id": "174baccc-2dcb-4776-a9da-f5a30d6fec9a",
+              "name": "source_registry",
+              "value": "={{ $('10 Build Verification Prompt').first().json.source_registry }}",
+              "type": "array"
+            },
+            {
+              "id": "8201cdd4-c913-46fc-b644-1eb657bd3eb6",
+              "name": "verification_retrieval_event_id",
+              "value": "={{ $('10 Build Verification Prompt').first().json.verification_retrieval_event_id }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "fd66dd6f-bcb3-41f0-91b4-7da014ddea77",
+      "name": "13 Attach Verification Evidence",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3072,
+        448
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "df636f46-b2c9-4040-914f-dbbafe461310",
+              "name": "verdict",
+              "value": "={{ $json.verdict }}",
+              "type": "string"
+            },
+            {
+              "id": "64c18558-169d-48d8-b89b-0fa876058f72",
+              "name": "verification_score",
+              "value": "={{ $json.verification_score }}",
+              "type": "number"
+            },
+            {
+              "id": "ef629bcd-b2fe-4685-8167-4d61e99c5637",
+              "name": "claim_checks",
+              "value": "={{ $json.claim_checks }}",
+              "type": "array"
+            },
+            {
+              "id": "948a35ae-59c9-4fac-ad82-58174405ae35",
+              "name": "invalid_citations",
+              "value": "={{ $json.invalid_citations }}",
+              "type": "array"
+            },
+            {
+              "id": "eda63f3d-0c9d-4a20-85aa-09a3da2b57b3",
+              "name": "unsupported_claims",
+              "value": "={{ $json.unsupported_claims }}",
+              "type": "array"
+            },
+            {
+              "id": "1d8229f5-4f9a-45d2-b7ff-35bdda48a793",
+              "name": "contradictions",
+              "value": "={{ $json.contradictions }}",
+              "type": "array"
+            },
+            {
+              "id": "bac05f5b-05c5-4b6a-8172-3b139228e35d",
+              "name": "corrected_answer",
+              "value": "={{ $json.corrected_answer }}",
+              "type": "string"
+            },
+            {
+              "id": "cb3bb133-5e44-48b4-9cdf-373bffc84752",
+              "name": "known_data_gaps",
+              "value": "={{ $json.known_data_gaps }}",
+              "type": "array"
+            },
+            {
+              "id": "e448733b-7349-4b5f-9ed9-abdb2b1c06cd",
+              "name": "requires_human_review",
+              "value": "={{ $json.requires_human_review }}",
+              "type": "boolean"
+            },
+            {
+              "id": "dcf6e835-6a2c-47cf-b019-88a7e1af6e30",
+              "name": "evidence",
+              "value": "={{ $json.evidence }}",
+              "type": "array"
+            },
+            {
+              "id": "59bb4635-8fa3-4da0-ae36-c09303f82389",
+              "name": "source_registry",
+              "value": "={{ $json.source_registry }}",
+              "type": "array"
+            },
+            {
+              "id": "6d787a9e-aca3-4ed8-8568-806ce1dd3493",
+              "name": "verification_retrieval_event_id",
+              "value": "={{ $json.verification_retrieval_event_id }}",
+              "type": "string"
+            },
+            {
+              "id": "ace2fe6f-0ef9-46dd-8df1-269dd6a5f22b",
+              "name": "original_answer",
+              "value": "={{ $('06B Preserve Specialist Response').first().json.specialist_answer }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "60f2d9dc-b456-43fa-8153-4943ca7fca43",
+      "name": "14 Restore Original Answer",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3312,
+        448
+      ]
+    },
+    {
+      "parameters": {
+        "language": "python",
+        "pythonCode": "data = _items[0][\"json\"]\n\nevidence = data.get(\"evidence\") or []\nvalid_ids = {\n    str(e.get(\"evidence_id\"))\n    for e in evidence\n    if isinstance(e,dict) and e.get(\"evidence_id\")\n}\n\ninvalid = [str(x) for x in (data.get(\"invalid_citations\") or [])]\nclaim_checks = data.get(\"claim_checks\") or []\n\nfor check in claim_checks:\n    if not isinstance(check,dict):\n        continue\n    for eid in check.get(\"supporting_evidence_ids\") or []:\n        eid = str(eid)\n        if eid not in valid_ids and eid not in invalid:\n            invalid.append(eid)\n\nunsupported = list(data.get(\"unsupported_claims\") or [])\ncontradictions = list(data.get(\"contradictions\") or [])\nverdict = str(data.get(\"verdict\") or \"review_required\")\n\nif invalid and verdict in {\"approved\",\"approved_with_corrections\"}:\n    verdict = \"review_required\"\nif unsupported and verdict == \"approved\":\n    verdict = \"review_required\"\nif contradictions:\n    verdict = \"rejected\"\n\nrequires_review = bool(data.get(\"requires_human_review\",False)) or verdict in {\"review_required\",\"rejected\"}\n\noriginal = str(data.get(\"original_answer\") or \"\").strip()\ncorrected = str(data.get(\"corrected_answer\") or \"\").strip()\n\nif verdict == \"approved\":\n    approved_answer = original\nelif verdict == \"approved_with_corrections\" and corrected:\n    approved_answer = corrected\nelse:\n    approved_answer = \"\"\n\nreturn [{\"json\":{\n    **data,\n    \"verdict\":verdict,\n    \"invalid_citations\":invalid,\n    \"requires_human_review\":requires_review,\n    \"approved_answer\":approved_answer\n}}]"
+      },
+      "id": "2d181aff-6c12-42f5-92d7-fbe3aecff5f5",
+      "name": "15 Enforce Verification Gate",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3552,
+        448
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "4952b899-2056-48f5-8ff0-b95a05893fad",
+              "name": "query",
+              "value": "={{ $('03 Add Verification Timestamp').first().json.query }}",
+              "type": "string"
+            },
+            {
+              "id": "606fb34d-d0f3-4c8c-8d43-7f157fe2c9a5",
+              "name": "request_id",
+              "value": "={{ $('03 Add Verification Timestamp').first().json.request_id }}",
+              "type": "string"
+            },
+            {
+              "id": "1c24fce3-4a5d-4b71-ab08-e0c3a09e4904",
+              "name": "conversation_id",
+              "value": "={{ $('03 Add Verification Timestamp').first().json.conversation_id }}",
+              "type": "string"
+            },
+            {
+              "id": "cae04d1f-81f3-4d7a-809f-2f8b7ac3dfc5",
+              "name": "agent_name",
+              "value": "={{ $('03 Add Verification Timestamp').first().json.agent_name }}",
+              "type": "string"
+            },
+            {
+              "id": "dd052067-f6ea-4e0f-b74f-7bc9a2be16af",
+              "name": "original_answer",
+              "value": "={{ $json.original_answer }}",
+              "type": "string"
+            },
+            {
+              "id": "992d9af7-b74c-4993-8c81-e15ef7ae2348",
+              "name": "approved_answer",
+              "value": "={{ $json.approved_answer }}",
+              "type": "string"
+            },
+            {
+              "id": "ad1303d1-c223-4a80-98aa-3d412d1d9f78",
+              "name": "verdict",
+              "value": "={{ $json.verdict }}",
+              "type": "string"
+            },
+            {
+              "id": "30edeb11-0bf8-4cc8-a0ea-ab2d71275d81",
+              "name": "verification_score",
+              "value": "={{ $json.verification_score }}",
+              "type": "number"
+            },
+            {
+              "id": "113fa4b1-e956-426c-bedc-f5c9787e55bd",
+              "name": "claim_checks",
+              "value": "={{ $json.claim_checks }}",
+              "type": "array"
+            },
+            {
+              "id": "39e2489b-af37-49da-8da8-271f5cea2113",
+              "name": "invalid_citations",
+              "value": "={{ $json.invalid_citations }}",
+              "type": "array"
+            },
+            {
+              "id": "9d0cb896-1bcf-4913-9cf3-89c2236a0d1d",
+              "name": "unsupported_claims",
+              "value": "={{ $json.unsupported_claims }}",
+              "type": "array"
+            },
+            {
+              "id": "7a6d0b7a-aa27-4cb8-8b6e-bba6f7f45d00",
+              "name": "contradictions",
+              "value": "={{ $json.contradictions }}",
+              "type": "array"
+            },
+            {
+              "id": "327e5bbe-8b38-486e-94d2-c91abdf24b9e",
+              "name": "known_data_gaps",
+              "value": "={{ $json.known_data_gaps }}",
+              "type": "array"
+            },
+            {
+              "id": "22c41a55-50c9-4051-b678-1677cacac6e0",
+              "name": "requires_human_review",
+              "value": "={{ $json.requires_human_review }}",
+              "type": "boolean"
+            },
+            {
+              "id": "f71fae06-6276-4669-959f-0973950d49e1",
+              "name": "retrieval_event_id",
+              "value": "={{ $('06B Preserve Specialist Response').first().json.retrieval_event_id }}",
+              "type": "string"
+            },
+            {
+              "id": "ce32f2a6-4283-40d0-a42d-8f3211874fd5",
+              "name": "specialist_event_id",
+              "value": "={{ $('06B Preserve Specialist Response').first().json.specialist_event_id }}",
+              "type": "string"
+            },
+            {
+              "id": "cb79fd26-9a05-4b0c-8210-b0ff1f87f182",
+              "name": "verification_retrieval_event_id",
+              "value": "={{ $json.verification_retrieval_event_id }}",
+              "type": "string"
+            },
+            {
+              "id": "44a179ca-8ae5-4ea3-8ea5-b9e68a4a2fe6",
+              "name": "verification_started_at",
+              "value": "={{ $('03 Add Verification Timestamp').first().json.verification_started_at }}",
+              "type": "string"
+            },
+            {
+              "id": "713edd8b-be77-4b53-b0fa-040b0446f788",
+              "name": "verification_completed_at",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "b550bbf5-69c5-4e91-94d2-7d0b02e22ff6",
+      "name": "16 Restore Verification Context",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3792,
+        448
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO audit.evidence_verification_events (\nworkflow_execution_id,request_id,conversation_id,retrieval_event_id,\nspecialist_event_id,verification_retrieval_event_id,query_text,agent_name,\noriginal_answer,approved_answer,verdict,verification_score,claim_checks,\ninvalid_citations,unsupported_claims,contradictions,known_data_gaps,\nrequires_human_review,started_at,completed_at\n) VALUES (\n$1,$2,$3,NULLIF($4,'')::uuid,NULLIF($5,'')::uuid,NULLIF($6,'')::uuid,\n$7,$8,$9,$10,$11,$12,$13::jsonb,$14::jsonb,$15::jsonb,$16::jsonb,\n$17::jsonb,$18,$19::timestamptz,$20::timestamptz\n)\nRETURNING verification_event_id::text AS verification_event_id;",
+        "options": {
+          "queryReplacement": "={{ [String($execution.id),String($json.request_id || ''),String($json.conversation_id || ''),String($json.retrieval_event_id || ''),String($json.specialist_event_id || ''),String($json.verification_retrieval_event_id || ''),String($json.query),String($json.agent_name),String($json.original_answer),String($json.approved_answer),String($json.verdict),Number($json.verification_score || 0),JSON.stringify($json.claim_checks || []),JSON.stringify($json.invalid_citations || []),JSON.stringify($json.unsupported_claims || []),JSON.stringify($json.contradictions || []),JSON.stringify($json.known_data_gaps || []),Boolean($json.requires_human_review),String($json.verification_started_at),String($json.verification_completed_at)] }}"
+        }
+      },
+      "id": "1a1f4074-3e59-4b07-8a52-76b6a8162a80",
+      "name": "17 Record Verification Audit",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        4032,
+        448
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "53aRDZcENaiCtRwT",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "id": "af4efea1-247d-4da1-898a-68117ebabbc4",
+      "name": "18 Merge Verification and Audit",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        4272,
+        448
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c1cca6f8-63dd-4c45-b490-27750609c550",
+              "name": "success",
+              "value": "={{ ['approved','approved_with_corrections'].includes($('16 Restore Verification Context').first().json.verdict) }}",
+              "type": "boolean"
+            },
+            {
+              "id": "99aed8a2-33d1-4473-9428-a57b8396078c",
+              "name": "status",
+              "value": "={{ $('16 Restore Verification Context').first().json.verdict }}",
+              "type": "string"
+            },
+            {
+              "id": "b07d2880-d745-401a-80d8-b281a5b1062b",
+              "name": "answer",
+              "value": "={{ $('16 Restore Verification Context').first().json.approved_answer }}",
+              "type": "string"
+            },
+            {
+              "id": "30bc7cdf-0e91-4515-8c70-2cbbf253d551",
+              "name": "original_answer",
+              "value": "={{ $('16 Restore Verification Context').first().json.original_answer }}",
+              "type": "string"
+            },
+            {
+              "id": "fab332c0-421a-413a-ad28-3ed82c5d1157",
+              "name": "verification_score",
+              "value": "={{ $('16 Restore Verification Context').first().json.verification_score }}",
+              "type": "number"
+            },
+            {
+              "id": "7181c0cd-95b2-4d77-b465-833f99650946",
+              "name": "claim_checks",
+              "value": "={{ $('16 Restore Verification Context').first().json.claim_checks }}",
+              "type": "array"
+            },
+            {
+              "id": "f4db4781-a6a6-4eff-b784-b4623210a4d9",
+              "name": "invalid_citations",
+              "value": "={{ $('16 Restore Verification Context').first().json.invalid_citations }}",
+              "type": "array"
+            },
+            {
+              "id": "6839d299-bcba-4f0f-8fbc-b513843d9e8e",
+              "name": "unsupported_claims",
+              "value": "={{ $('16 Restore Verification Context').first().json.unsupported_claims }}",
+              "type": "array"
+            },
+            {
+              "id": "e2291fdf-5691-45fc-83b5-39f7aed21959",
+              "name": "contradictions",
+              "value": "={{ $('16 Restore Verification Context').first().json.contradictions }}",
+              "type": "array"
+            },
+            {
+              "id": "d11fa71b-a05b-46b0-818f-833d1f694486",
+              "name": "known_data_gaps",
+              "value": "={{ $('16 Restore Verification Context').first().json.known_data_gaps }}",
+              "type": "array"
+            },
+            {
+              "id": "ae6c93a7-609a-468c-a3b9-ac63e7d5c265",
+              "name": "requires_human_review",
+              "value": "={{ $('16 Restore Verification Context').first().json.requires_human_review }}",
+              "type": "boolean"
+            },
+            {
+              "id": "069a23e7-1b88-4b56-98be-465888ac8938",
+              "name": "request_id",
+              "value": "={{ $('16 Restore Verification Context').first().json.request_id }}",
+              "type": "string"
+            },
+            {
+              "id": "5f235a01-2296-4fb8-9d92-c9428944d355",
+              "name": "conversation_id",
+              "value": "={{ $('16 Restore Verification Context').first().json.conversation_id }}",
+              "type": "string"
+            },
+            {
+              "id": "449b2c1b-5c2a-43d0-a1d7-286e477acc6a",
+              "name": "retrieval_event_id",
+              "value": "={{ $('16 Restore Verification Context').first().json.retrieval_event_id }}",
+              "type": "string"
+            },
+            {
+              "id": "34f33808-00d7-4c16-a89e-59852f10d6ff",
+              "name": "specialist_event_id",
+              "value": "={{ $('16 Restore Verification Context').first().json.specialist_event_id }}",
+              "type": "string"
+            },
+            {
+              "id": "6d94244e-619e-433e-b4c4-58c4e9175a26",
+              "name": "verification_retrieval_event_id",
+              "value": "={{ $('16 Restore Verification Context').first().json.verification_retrieval_event_id }}",
+              "type": "string"
+            },
+            {
+              "id": "f6d05a73-e315-4f14-9fd2-d6702a4ad2e7",
+              "name": "verification_event_id",
+              "value": "={{ $json.verification_event_id }}",
+              "type": "string"
+            },
+            {
+              "id": "eb6443f5-0f22-4f32-9f89-7688c4fd3029",
+              "name": "completed_at",
+              "value": "={{ $('16 Restore Verification Context').first().json.verification_completed_at }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "fda0a57c-fd41-41e3-9ad5-93e96e7a9aca",
+      "name": "19 Return Verified Response",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        4512,
+        448
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Evidence Verification — Fresh Overhaul\n\nAfter importing:\n1. Node 04 → select Specialist Agent Fresh Overhaul.\n2. Node 07 → select Knowledge Retrieval Fresh Overhaul.\n3. Node 11A → select Gemini credential.\n4. Node 17 → select Postgres credential.\n5. Keep verifier temperature at 0.\n6. This workflow intentionally performs a second independent retrieval.\n7. Approved answers are returned only for:\n   approved\n   approved_with_corrections\n8. review_required and rejected return an empty approved answer.",
+        "height": 380,
+        "width": 620
+      },
+      "id": "ffc7ef9a-95a7-47d3-a559-9afb48bc7206",
+      "name": "IMPORTANT — Configure After Import",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "gpt-4o-mini"
+        },
+        "builtInTools": {},
+        "options": {
+          "temperature": 0
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        2672,
+        800
+      ],
+      "id": "272265ee-9602-4df0-924d-9b25109b3fc1",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": "sZX5JS7JqYXatjIv",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "3eff7bc8-5764-400f-b51c-1e65c02625a7",
+              "name": "candidate_answer",
+              "value": "={{ $json.answer || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "e6b50af0-10bf-4ee6-bb78-0d03397638a7",
+              "name": "specialist_status",
+              "value": "={{ $json.status || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "5bf80e52-4afc-4312-9004-9d8224e65a22",
+              "name": "specialist_used_evidence_ids",
+              "value": "={{ $json.used_evidence_ids || [] }}",
+              "type": "array"
+            },
+            {
+              "id": "274ea8bd-9d75-4a36-8007-790f10cae502",
+              "name": "specialist_used_source_ids",
+              "value": "={{ $json.used_source_ids || [] }}",
+              "type": "array"
+            },
+            {
+              "id": "379a1345-5aab-4db7-a850-4be326a16bda",
+              "name": "specialist_unsupported_claims",
+              "value": "={{ $json.unsupported_claims || [] }}",
+              "type": "array"
+            },
+            {
+              "id": "40bd10af-7896-4901-862d-2f3dbc40aadb",
+              "name": "specialist_known_data_gaps",
+              "value": "={{ $json.known_data_gaps || [] }}",
+              "type": "string"
+            },
+            {
+              "id": "111d13a6-aa31-4ec4-b63d-2e0e42622833",
+              "name": "specialist_requires_human_review",
+              "value": "={{ Boolean($json.requires_human_review) }}",
+              "type": "boolean"
+            },
+            {
+              "id": "3e6b8aa9-6fa3-4fd1-8d47-953be9bdcfa7",
+              "name": "specialist_retrieval_event_id",
+              "value": "={{ $json.retrieval_event_id || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "f8c4c7fd-98c0-4835-bbbb-c7b19a72ed92",
+              "name": "specialist_confidence",
+              "value": "={{ Number($json.confidence || 0) }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        944,
+        512
+      ],
+      "id": "199da325-3f42-43de-950e-2f3d620df5ee",
+      "name": "04B Preserve Specialist Result"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "4d5d64bf-6e47-4029-adf7-5c74a3d59bcb",
+              "name": "verdict",
+              "value": "={{ JSON.parse($json.text).verdict || 'review_required' }}",
+              "type": "string"
+            },
+            {
+              "id": "b4666c6c-d4bc-4b5b-8d93-6afbfb56a37e",
+              "name": "verification_score",
+              "value": "={{ Math.max(0, Math.min(1, Number(JSON.parse($json.text).verification_score || 0))) }}",
+              "type": "number"
+            },
+            {
+              "id": "e34ace90-71bd-4502-b51b-d850bd2a29e7",
+              "name": "claim_checks",
+              "value": "={{ JSON.parse($json.text).claim_checks || [] }}",
+              "type": "array"
+            },
+            {
+              "id": "b6dced2b-1ec0-4e6e-8e1d-6acae667c17b",
+              "name": "invalid_citations",
+              "value": "={{ JSON.parse($json.text).invalid_citations || [] }}",
+              "type": "array"
+            },
+            {
+              "id": "231bfcc4-7ad1-43d0-9300-6311d92eb2b6",
+              "name": "unsupported_claims",
+              "value": "={{ JSON.parse($json.text).unsupported_claims || [] }}",
+              "type": "array"
+            },
+            {
+              "id": "4ef7e833-f287-4f3c-a221-4a200c3e6c96",
+              "name": "contradictions",
+              "value": "={{ JSON.parse($json.text).contradictions || [] }}",
+              "type": "array"
+            },
+            {
+              "id": "29dafb96-01a0-44e1-a6ee-90c05272280f",
+              "name": "corrected_answer",
+              "value": "={{ JSON.parse($json.text).corrected_answer || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "75ab119c-6ce1-46ec-a3ad-b091e82bc70f",
+              "name": "known_data_gaps",
+              "value": "={{ JSON.parse($json.text).known_data_gaps || [] }}",
+              "type": "array"
+            },
+            {
+              "id": "9e121896-db5f-455f-b1f2-2d2798b59f92",
+              "name": "requires_human_review",
+              "value": "={{ Boolean(JSON.parse($json.text).requires_human_review) }}",
+              "type": "boolean"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2896,
+        448
+      ],
+      "id": "6388c71c-ddbb-4c2d-b6b6-6ea5cc3e5490",
+      "name": "12 Parse Verification Verdict1"
+    }
+  ],
+  "pinData": {
+    "01 Verification Input": [
+      {
+        "json": {
+          "query": "What is the refund period?",
+          "agent_name": "Policy Specialist",
+          "agent_role": "Answer policy questions from approved evidence.",
+          "access_level": "internal",
+          "document_category": "policies",
+          "top_k": 8,
+          "minimum_score": 0,
+          "conversation_id": "labels-test-001",
+          "request_id": "labels-test-001",
+          "response_style": "concise",
+          "citation_style": "inline_and_sources",
+          "labelling_started_at": "2026-08-05T12:08:53.420+01:00"
+        }
+      }
+    ]
+  },
+  "connections": {
+    "01 Verification Input": {
+      "main": [
+        [
+          {
+            "node": "02 Validate Verification Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "02 Validate Verification Request": {
+      "main": [
+        [
+          {
+            "node": "03 Add Verification Timestamp",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "03 Add Verification Timestamp": {
+      "main": [
+        [
+          {
+            "node": "04 Call Specialist Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "04 Call Specialist Agent": {
+      "main": [
+        [
+          {
+            "node": "04B Preserve Specialist Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "05 Specialist Response Available?": {
+      "main": [
+        [
+          {
+            "node": "06B Preserve Specialist Response",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "06A Return Specialist Failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "06B Preserve Specialist Response": {
+      "main": [
+        [
+          {
+            "node": "07 Call Knowledge Retrieval Again",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "07 Call Knowledge Retrieval Again": {
+      "main": [
+        [
+          {
+            "node": "08 Verification Evidence Available?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "08 Verification Evidence Available?": {
+      "main": [
+        [
+          {
+            "node": "09B Prepare Verification Context",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "09A Return Verification No Evidence",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "09B Prepare Verification Context": {
+      "main": [
+        [
+          {
+            "node": "10 Build Verification Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "10 Build Verification Prompt": {
+      "main": [
+        [
+          {
+            "node": "11 Generate Verification Verdict",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "11 Generate Verification Verdict": {
+      "main": [
+        [
+          {
+            "node": "12 Parse Verification Verdict1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "12 Parse Verification Verdict": {
+      "main": [
+        []
+      ]
+    },
+    "13 Attach Verification Evidence": {
+      "main": [
+        [
+          {
+            "node": "14 Restore Original Answer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "14 Restore Original Answer": {
+      "main": [
+        [
+          {
+            "node": "15 Enforce Verification Gate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "15 Enforce Verification Gate": {
+      "main": [
+        [
+          {
+            "node": "16 Restore Verification Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "16 Restore Verification Context": {
+      "main": [
+        [
+          {
+            "node": "17 Record Verification Audit",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "18 Merge Verification and Audit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "17 Record Verification Audit": {
+      "main": [
+        [
+          {
+            "node": "18 Merge Verification and Audit",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "18 Merge Verification and Audit": {
+      "main": [
+        [
+          {
+            "node": "19 Return Verified Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "11A Gemini Verification Model": {
+      "ai_languageModel": [
+        []
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "11 Generate Verification Verdict",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "04B Preserve Specialist Result": {
+      "main": [
+        [
+          {
+            "node": "05 Specialist Response Available?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "12 Parse Verification Verdict1": {
+      "main": [
+        [
+          {
+            "node": "13 Attach Verification Evidence",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "a4f3ee6b-e615-4d01-ab4e-0a124654b246",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "eff66c94d0ff0939f7e18d28ae839efbb431bd10e25f5dc561ade42030466155"
+  },
+  "nodeGroups": [],
+  "id": "RvnEZGiogIOCmRNJ",
+  "tags": []
+}

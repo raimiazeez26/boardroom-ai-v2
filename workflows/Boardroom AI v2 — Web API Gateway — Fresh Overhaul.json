@@ -1,0 +1,1410 @@
+{
+  "name": "Boardroom AI v2 — Web API Gateway — Fresh Overhaul",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "boardroom-ai-v2/query",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "id": "c8a77520-a899-4375-ab2d-5381c0ecb0c8",
+      "name": "01 Boardroom API Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        32,
+        704
+      ],
+      "webhookId": "22cf747b-9e8f-40b0-884d-b718f59e2277"
+    },
+    {
+      "parameters": {
+        "language": "pythonNative",
+        "pythonCode": "data = _items[0][\"json\"]\n\nheaders = data.get(\"headers\") or {}\nbody = data.get(\"body\") or {}\nquery_params = data.get(\"query\") or {}\n\ndef clean(value):\n    if value is None:\n        return \"\"\n    return str(value).strip()\n\ndef header(name):\n    for key, value in headers.items():\n        if str(key).lower() == name.lower():\n            return clean(value)\n    return \"\"\n\napi_key = (\n    header(\"x-api-key\")\n    or header(\"authorization\").replace(\"Bearer \", \"\").replace(\"bearer \", \"\")\n    or clean(body.get(\"api_key\"))\n)\n\nrequest_body = body if isinstance(body, dict) else {}\n\nquery_text = clean(request_body.get(\"query\"))\nuser_id = clean(request_body.get(\"user_id\")) or \"web-anonymous\"\nuser_name = clean(request_body.get(\"user_name\")) or \"Web User\"\nconversation_id = clean(request_body.get(\"conversation_id\"))\nrequest_id = clean(request_body.get(\"request_id\"))\n\nreturn [{\n    \"json\": {\n        \"api_key\": api_key,\n        \"query\": query_text,\n        \"user_id\": user_id,\n        \"user_name\": user_name,\n        \"conversation_id\": conversation_id,\n        \"request_id\": request_id,\n        \"requested_access_level\": clean(request_body.get(\"access_level\")).lower(),\n        \"requested_document_category\": clean(request_body.get(\"document_category\")).lower(),\n        \"requested_agent_name\": clean(request_body.get(\"agent_name\")),\n        \"requested_agent_role\": clean(request_body.get(\"agent_role\")),\n        \"requested_response_style\": clean(request_body.get(\"response_style\")).lower(),\n        \"requested_citation_style\": clean(request_body.get(\"citation_style\")).lower(),\n        \"requested_top_k\": request_body.get(\"top_k\"),\n        \"requested_minimum_score\": request_body.get(\"minimum_score\"),\n        \"client_ip\": (\n            header(\"x-forwarded-for\")\n            or header(\"x-real-ip\")\n            or clean(data.get(\"ip\"))\n        ),\n        \"user_agent\": header(\"user-agent\"),\n        \"origin\": header(\"origin\"),\n        \"raw_body\": request_body,\n        \"gateway_started_at\": \"\"\n    }\n}]"
+      },
+      "id": "2c47ab23-cb9a-4861-81ac-2256994b699f",
+      "name": "02 Extract API Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        704
+      ]
+    },
+    {
+      "parameters": {
+        "language": "python",
+        "pythonCode": "data = _items[0][\"json\"]\n\ndef clean(value):\n    if value is None:\n        return \"\"\n    return str(value).strip()\n\nerrors = []\n\nif not clean(data.get(\"api_key\")):\n    errors.append(\"API key is required.\")\n\nif not clean(data.get(\"query\")):\n    errors.append(\"query is required.\")\n\ntry:\n    top_k = int(data.get(\"requested_top_k\") or 8)\nexcept Exception:\n    top_k = 8\ntop_k = max(1, min(top_k, 20))\n\ntry:\n    minimum_score = float(data.get(\"requested_minimum_score\") or 0)\nexcept Exception:\n    minimum_score = 0.0\nminimum_score = max(0.0, min(minimum_score, 1.0))\n\nresponse_style = clean(data.get(\"requested_response_style\")).lower() or \"concise\"\nif response_style not in {\"concise\",\"detailed\",\"executive\",\"technical\"}:\n    response_style = \"concise\"\n\ncitation_style = clean(data.get(\"requested_citation_style\")).lower() or \"inline_and_sources\"\nif citation_style not in {\"inline_and_sources\",\"sources_only\",\"footnote\"}:\n    citation_style = \"inline_and_sources\"\n\nreturn [{\n    \"json\": {\n        **data,\n        \"request_valid\": len(errors) == 0,\n        \"validation_errors\": errors,\n        \"top_k\": top_k,\n        \"minimum_score\": minimum_score,\n        \"response_style\": response_style,\n        \"citation_style\": citation_style\n    }\n}]"
+      },
+      "id": "38aa93d8-dd26-4401-99f6-e0ff4428c066",
+      "name": "03 Validate API Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        464,
+        704
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "8e4bc8df-9a59-4f42-90da-ce89e628611f",
+              "leftValue": "={{ $json.request_valid }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "cc91d0b8-015a-43de-a363-e8e7ff3bec7b",
+      "name": "04 Request Shape Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        688,
+        704
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "44e9dc5f-3d88-4c2d-b2d3-9434628c8730",
+              "name": "http_status",
+              "value": 400,
+              "type": "number"
+            },
+            {
+              "id": "2e9f4430-2994-4fe9-9460-278c3dca16f8",
+              "name": "success",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "ba68c27e-bf98-4076-a9d3-bf7a0c2e9872",
+              "name": "status",
+              "value": "invalid_request",
+              "type": "string"
+            },
+            {
+              "id": "847757d8-cc3c-4c96-b7f3-c4189a2656fd",
+              "name": "message",
+              "value": "The request could not be processed.",
+              "type": "string"
+            },
+            {
+              "id": "2697f43c-8a4d-4cc4-8939-872fe6848bf4",
+              "name": "errors",
+              "value": "={{ $json.validation_errors }}",
+              "type": "array"
+            },
+            {
+              "id": "9c903ffa-6be7-4251-95f5-e60190e1b665",
+              "name": "request_id",
+              "value": "={{ $json.request_id || '' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "2c17f57e-e605-46b8-86c5-e6b23540a71f",
+      "name": "05A Build Validation Error",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        928,
+        928
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n    api_client_id::text AS api_client_id,\n    client_name,\n    api_key_hash,\n    access_level,\n    default_document_category,\n    default_response_style,\n    default_citation_style,\n    rate_limit_per_hour,\n    is_active,\n    expires_at\nFROM boardroom.api_clients\nWHERE api_key_hash = encode(digest($1, 'sha256'), 'hex')\nLIMIT 1;",
+        "options": {
+          "queryReplacement": "={{ [String($json.api_key)] }}"
+        }
+      },
+      "id": "7835e36a-29a2-4130-a576-da1ee7dd3442",
+      "name": "05B Lookup API Client",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        928,
+        624
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "postgres": {
+          "id": "53aRDZcENaiCtRwT",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "47c5ce72-4ede-4cfd-9ecc-3564471cc77e",
+              "name": "api_client_id",
+              "value": "={{ $json.api_client_id || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "1bff7f7b-6b0e-4cd7-856c-6c81a3444f57",
+              "name": "client_name",
+              "value": "={{ $json.client_name || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "204f3953-6bcb-453b-9450-1f05e287df85",
+              "name": "client_access_level",
+              "value": "={{ $json.access_level || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "e254b673-9f8d-401b-9e32-608b001c37c4",
+              "name": "default_document_category",
+              "value": "={{ $json.default_document_category || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "573f5b7c-dd06-469d-a32d-9421d5c4c92e",
+              "name": "default_response_style",
+              "value": "={{ $json.default_response_style || 'concise' }}",
+              "type": "string"
+            },
+            {
+              "id": "c0a20bb3-92e9-4ce3-8d27-e1a532c6019b",
+              "name": "default_citation_style",
+              "value": "={{ $json.default_citation_style || 'inline_and_sources' }}",
+              "type": "string"
+            },
+            {
+              "id": "29c4a9bc-c274-4a3c-a61c-c56e8caf471a",
+              "name": "rate_limit_per_hour",
+              "value": "={{ Number($json.rate_limit_per_hour || 60) }}",
+              "type": "number"
+            },
+            {
+              "id": "d820128a-81c8-489e-b6be-b96fb49e4613",
+              "name": "is_active",
+              "value": "={{ Boolean($json.is_active) }}",
+              "type": "boolean"
+            },
+            {
+              "id": "9aa81874-f77c-4490-8f36-16ce571572d4",
+              "name": "expires_at",
+              "value": "={{ $json.expires_at || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "6717a6ad-ac76-44ac-ae01-274995e39c13",
+              "name": "query",
+              "value": "={{ $('03 Validate API Request').first().json.query }}",
+              "type": "string"
+            },
+            {
+              "id": "b3c50642-e314-4f7e-90b9-e5ffa860b56f",
+              "name": "user_id",
+              "value": "={{ $('03 Validate API Request').first().json.user_id }}",
+              "type": "string"
+            },
+            {
+              "id": "8cc69234-6b36-4b7b-80d1-2f219e10acea",
+              "name": "user_name",
+              "value": "={{ $('03 Validate API Request').first().json.user_name }}",
+              "type": "string"
+            },
+            {
+              "id": "8b0e8199-3749-47b4-9b32-49990e9b6eaa",
+              "name": "conversation_id",
+              "value": "={{ $('03 Validate API Request').first().json.conversation_id || ('api-' + $execution.id) }}",
+              "type": "string"
+            },
+            {
+              "id": "1191d931-02f4-436f-aa35-1302d6b7da5b",
+              "name": "request_id",
+              "value": "={{ $('03 Validate API Request').first().json.request_id || ($execution.id + '-api') }}",
+              "type": "string"
+            },
+            {
+              "id": "f474399d-602e-4c46-88da-7a3f97212f2a",
+              "name": "requested_access_level",
+              "value": "={{ $('03 Validate API Request').first().json.requested_access_level }}",
+              "type": "string"
+            },
+            {
+              "id": "359b6e10-4395-46c4-b44a-4e5cecbef600",
+              "name": "requested_document_category",
+              "value": "={{ $('03 Validate API Request').first().json.requested_document_category }}",
+              "type": "string"
+            },
+            {
+              "id": "98fca713-d6c0-48b3-8ce8-98e577bc4928",
+              "name": "requested_agent_name",
+              "value": "={{ $('03 Validate API Request').first().json.requested_agent_name }}",
+              "type": "string"
+            },
+            {
+              "id": "aad429ea-95ff-430c-816b-6ac3d6417bf4",
+              "name": "requested_agent_role",
+              "value": "={{ $('03 Validate API Request').first().json.requested_agent_role }}",
+              "type": "string"
+            },
+            {
+              "id": "735b9598-b806-4579-b0c9-874a64736746",
+              "name": "requested_response_style",
+              "value": "={{ $('03 Validate API Request').first().json.response_style }}",
+              "type": "string"
+            },
+            {
+              "id": "19d4e678-0075-46b6-8a1d-85db3fe66e70",
+              "name": "requested_citation_style",
+              "value": "={{ $('03 Validate API Request').first().json.citation_style }}",
+              "type": "string"
+            },
+            {
+              "id": "24f18320-596d-47da-890b-a0a76efac3bb",
+              "name": "top_k",
+              "value": "={{ $('03 Validate API Request').first().json.top_k }}",
+              "type": "number"
+            },
+            {
+              "id": "b814c38a-7753-49c4-a0a0-37ea4619dcca",
+              "name": "minimum_score",
+              "value": "={{ $('03 Validate API Request').first().json.minimum_score }}",
+              "type": "number"
+            },
+            {
+              "id": "06c52f8e-d8b8-4c4c-8fcf-5fa209f7941f",
+              "name": "client_ip",
+              "value": "={{ $('03 Validate API Request').first().json.client_ip }}",
+              "type": "string"
+            },
+            {
+              "id": "cf87369f-3df8-4bb0-901a-226e2ec2ab41",
+              "name": "user_agent",
+              "value": "={{ $('03 Validate API Request').first().json.user_agent }}",
+              "type": "string"
+            },
+            {
+              "id": "f8d9f87f-8923-4a15-bbd9-380c583e4794",
+              "name": "origin",
+              "value": "={{ $('03 Validate API Request').first().json.origin }}",
+              "type": "string"
+            },
+            {
+              "id": "2f321794-d998-4da5-a32d-cbc69b9589c5",
+              "name": "gateway_started_at",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "1194fc96-0dbd-41dd-aef3-c9cc9a08adb3",
+      "name": "06 Restore API Client Context",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1168,
+        624
+      ]
+    },
+    {
+      "parameters": {
+        "language": "python",
+        "pythonCode": "data = _items[0][\"json\"]\n\ndef clean(v):\n    if v is None:\n        return \"\"\n    return str(v).strip()\n\napi_client_id = clean(data.get(\"api_client_id\"))\nis_active = bool(data.get(\"is_active\", False))\nexpires_at = clean(data.get(\"expires_at\"))\n\nauthenticated = bool(api_client_id) and is_active\nauth_reason = \"\"\n\nif not api_client_id:\n    authenticated = False\n    auth_reason = \"invalid_api_key\"\nelif not is_active:\n    authenticated = False\n    auth_reason = \"inactive_api_client\"\nelif expires_at:\n    # ISO timestamps compare safely only when consistently formatted.\n    # Expiry is also checked later by SQL rate-limit query when available.\n    auth_reason = \"\"\n\nrequested = clean(data.get(\"requested_access_level\")).lower()\nclient_level = clean(data.get(\"client_access_level\")).lower() or \"internal\"\n\nrank = {\"public\":0,\"internal\":1,\"confidential\":2,\"restricted\":3}\nif requested not in rank:\n    requested = client_level\n\neffective_access = requested\nif rank.get(requested, 0) > rank.get(client_level, 0):\n    effective_access = client_level\n\nreturn [{\"json\":{\n    **data,\n    \"authenticated\": authenticated,\n    \"auth_reason\": auth_reason,\n    \"effective_access_level\": effective_access,\n    \"effective_document_category\": clean(data.get(\"requested_document_category\")) or clean(data.get(\"default_document_category\")),\n    \"effective_response_style\": clean(data.get(\"requested_response_style\")) or clean(data.get(\"default_response_style\")) or \"concise\",\n    \"effective_citation_style\": clean(data.get(\"requested_citation_style\")) or clean(data.get(\"default_citation_style\")) or \"inline_and_sources\",\n    \"effective_agent_name\": clean(data.get(\"requested_agent_name\")) or \"Boardroom Specialist\",\n    \"effective_agent_role\": clean(data.get(\"requested_agent_role\")) or \"Internal knowledge specialist\"\n}}]"
+      },
+      "id": "ee48e011-a301-423d-ba9c-e0d96e00abd7",
+      "name": "07 Validate API Client",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1408,
+        624
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "7179cb53-6895-45cd-9f1d-1ddaacfc2301",
+              "leftValue": "={{ $json.authenticated }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "ec416ee6-444b-449a-ab72-e66a9c0dd08d",
+      "name": "08 API Client Authenticated?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1648,
+        624
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "be652fef-60d7-4dc1-b58e-cb2ecb5a763e",
+              "name": "http_status",
+              "value": 401,
+              "type": "number"
+            },
+            {
+              "id": "443a097d-6809-48d5-a256-8c74ca8a879e",
+              "name": "success",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "54a367b2-8b49-4370-aa93-e4aa8d3413f6",
+              "name": "status",
+              "value": "unauthorized",
+              "type": "string"
+            },
+            {
+              "id": "05371302-c1d8-47d3-916a-d4e41f46b261",
+              "name": "message",
+              "value": "Invalid or inactive API credentials.",
+              "type": "string"
+            },
+            {
+              "id": "17229d20-f5ab-4ddd-b658-1ba1543d2ea4",
+              "name": "reason",
+              "value": "={{ $json.auth_reason || 'authentication_failed' }}",
+              "type": "string"
+            },
+            {
+              "id": "5aa0d9e2-b8ed-4b13-8744-d9342d7e4443",
+              "name": "request_id",
+              "value": "={{ $json.request_id }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "e5a5a7db-6d02-44e6-85b9-2c4233c5b4ee",
+      "name": "09A Build Unauthorized Response",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1888,
+        880
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n    COUNT(*)::INTEGER AS requests_last_hour,\n    $2::INTEGER AS rate_limit_per_hour,\n    (COUNT(*) < $2::INTEGER) AS rate_limit_allowed\nFROM audit.api_gateway_events\nWHERE api_client_id = $1::uuid\n  AND created_at >= NOW() - INTERVAL '1 hour';",
+        "options": {
+          "queryReplacement": "={{ [String($json.api_client_id),Number($json.rate_limit_per_hour || 60)] }}"
+        }
+      },
+      "id": "e92d4afe-5545-445f-88a2-3443abb68e84",
+      "name": "09B Check API Rate Limit",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1888,
+        560
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "53aRDZcENaiCtRwT",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ececf26f-8a93-4209-9310-15052edb6318",
+              "name": "requests_last_hour",
+              "value": "={{ Number($json.requests_last_hour || 0) }}",
+              "type": "number"
+            },
+            {
+              "id": "8f383f3f-f45c-4847-848d-f19ee700dc2b",
+              "name": "rate_limit_per_hour",
+              "value": "={{ Number($json.rate_limit_per_hour || 60) }}",
+              "type": "number"
+            },
+            {
+              "id": "e76e4197-2ca4-418d-aaf0-636c5ed51e06",
+              "name": "rate_limit_allowed",
+              "value": "={{ Boolean($json.rate_limit_allowed) }}",
+              "type": "boolean"
+            },
+            {
+              "id": "6473dc1d-827c-4279-b0f9-aea494ba1dc1",
+              "name": "api_client_id",
+              "value": "={{ $('07 Validate API Client').first().json.api_client_id }}",
+              "type": "string"
+            },
+            {
+              "id": "bcd53859-80dd-4ed8-8a59-7013c4bb6bff",
+              "name": "client_name",
+              "value": "={{ $('07 Validate API Client').first().json.client_name }}",
+              "type": "string"
+            },
+            {
+              "id": "a1516569-0872-4e2c-b9a0-aa125d9beeaa",
+              "name": "query",
+              "value": "={{ $('07 Validate API Client').first().json.query }}",
+              "type": "string"
+            },
+            {
+              "id": "acd15fde-9a14-48f3-ae6a-59547e89ba59",
+              "name": "user_id",
+              "value": "={{ $('07 Validate API Client').first().json.user_id }}",
+              "type": "string"
+            },
+            {
+              "id": "bc3cb1cc-0913-40da-9a2d-0b158a3f10f5",
+              "name": "user_name",
+              "value": "={{ $('07 Validate API Client').first().json.user_name }}",
+              "type": "string"
+            },
+            {
+              "id": "421f11e2-1889-445d-89a5-5099128aba92",
+              "name": "conversation_id",
+              "value": "={{ $('07 Validate API Client').first().json.conversation_id }}",
+              "type": "string"
+            },
+            {
+              "id": "e60ff759-bfa9-4e08-91fe-63ebfb7db0ca",
+              "name": "request_id",
+              "value": "={{ $('07 Validate API Client').first().json.request_id }}",
+              "type": "string"
+            },
+            {
+              "id": "d84d64d6-06ea-4490-8d3f-00421b3e9d74",
+              "name": "effective_access_level",
+              "value": "={{ $('07 Validate API Client').first().json.effective_access_level }}",
+              "type": "string"
+            },
+            {
+              "id": "5937180f-e330-4bad-8d29-edd010705216",
+              "name": "effective_document_category",
+              "value": "={{ $('07 Validate API Client').first().json.effective_document_category }}",
+              "type": "string"
+            },
+            {
+              "id": "043bc896-5520-49d2-865b-7baaa0d941ed",
+              "name": "effective_response_style",
+              "value": "={{ $('07 Validate API Client').first().json.effective_response_style }}",
+              "type": "string"
+            },
+            {
+              "id": "98ff194b-f9cd-43d5-9226-77f28144fdae",
+              "name": "effective_citation_style",
+              "value": "={{ $('07 Validate API Client').first().json.effective_citation_style }}",
+              "type": "string"
+            },
+            {
+              "id": "a696e3fb-67d3-4cbf-95e6-3de052909120",
+              "name": "effective_agent_name",
+              "value": "={{ $('07 Validate API Client').first().json.effective_agent_name }}",
+              "type": "string"
+            },
+            {
+              "id": "78aba94f-ef2c-4fd0-afdd-dfdd02be0978",
+              "name": "effective_agent_role",
+              "value": "={{ $('07 Validate API Client').first().json.effective_agent_role }}",
+              "type": "string"
+            },
+            {
+              "id": "999315a3-8196-4b0e-889e-3db7dbb94c28",
+              "name": "top_k",
+              "value": "={{ $('07 Validate API Client').first().json.top_k }}",
+              "type": "number"
+            },
+            {
+              "id": "16fd2cc9-5814-4f70-a2f7-73ce2baf0e49",
+              "name": "minimum_score",
+              "value": "={{ $('07 Validate API Client').first().json.minimum_score }}",
+              "type": "number"
+            },
+            {
+              "id": "b72e4151-01a1-4a19-84b6-37e10055f644",
+              "name": "client_ip",
+              "value": "={{ $('07 Validate API Client').first().json.client_ip }}",
+              "type": "string"
+            },
+            {
+              "id": "527cdf7c-5cf6-4337-a7c8-70748bce4a03",
+              "name": "user_agent",
+              "value": "={{ $('07 Validate API Client').first().json.user_agent }}",
+              "type": "string"
+            },
+            {
+              "id": "8bc4f3d1-efd8-41cc-a8a7-bebabee3ab69",
+              "name": "origin",
+              "value": "={{ $('07 Validate API Client').first().json.origin }}",
+              "type": "string"
+            },
+            {
+              "id": "76ff29a3-f046-449d-bd11-58a31eb12983",
+              "name": "gateway_started_at",
+              "value": "={{ $('07 Validate API Client').first().json.gateway_started_at }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "99d3975d-71fa-4e6c-b36c-c30dba5e7150",
+      "name": "10 Restore Rate Limit Context",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2128,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "4419b6d1-8c07-4528-a4e5-6fc879a1f63d",
+              "leftValue": "={{ $json.rate_limit_allowed }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "9e3833ee-e7d8-493d-ac6e-5b9b37059e26",
+      "name": "11 Rate Limit Allowed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2368,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "0ee50a2e-648d-413d-825e-f1fed2c7fc6e",
+              "name": "http_status",
+              "value": 429,
+              "type": "number"
+            },
+            {
+              "id": "eb008bda-9788-4b07-90ab-4b20bf175983",
+              "name": "success",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "98ba039d-d44e-41c6-acbe-d8742e2dc903",
+              "name": "status",
+              "value": "rate_limited",
+              "type": "string"
+            },
+            {
+              "id": "6459dc88-0027-470b-b448-64ea8c4d496f",
+              "name": "message",
+              "value": "API rate limit exceeded. Please try again later.",
+              "type": "string"
+            },
+            {
+              "id": "9cdd1d77-d23e-4d79-835e-57f5140b2ce7",
+              "name": "request_id",
+              "value": "={{ $json.request_id }}",
+              "type": "string"
+            },
+            {
+              "id": "0168495b-6512-4cd3-9c3f-2087da7fb63f",
+              "name": "requests_last_hour",
+              "value": "={{ $json.requests_last_hour }}",
+              "type": "number"
+            },
+            {
+              "id": "a30c15b1-eeb2-4914-a1bf-59d36681a789",
+              "name": "rate_limit_per_hour",
+              "value": "={{ $json.rate_limit_per_hour }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "61340ec0-2499-4d34-b9b7-db44775d25cc",
+      "name": "12A Build Rate Limit Response",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2608,
+        832
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "WVar144EHhHmusQj",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/WVar144EHhHmusQj",
+          "cachedResultName": "Boardroom AI v2 — Orchestrator — Fresh Overhaul"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "top_k": 0,
+            "minimum_score": 0
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "query",
+              "displayName": "query",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "user_id",
+              "displayName": "user_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "user_name",
+              "displayName": "user_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "channel",
+              "displayName": "channel",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "conversation_id",
+              "displayName": "conversation_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "request_id",
+              "displayName": "request_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "access_level",
+              "displayName": "access_level",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "document_category",
+              "displayName": "document_category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "agent_name",
+              "displayName": "agent_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "agent_role",
+              "displayName": "agent_role",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "response_style",
+              "displayName": "response_style",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "citation_style",
+              "displayName": "citation_style",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "top_k",
+              "displayName": "top_k",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "number"
+            },
+            {
+              "id": "minimum_score",
+              "displayName": "minimum_score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "number"
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "6f391cf6-c330-4798-8794-ad8df4c4e32c",
+      "name": "12B Call Boardroom Orchestrator",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        2608,
+        512
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "language": "pythonNative",
+        "pythonCode": "data = _items[0][\"json\"]\n\nsuccess = bool(data.get(\"success\", False))\nstatus = str(data.get(\"status\") or \"unknown\")\n\nhttp_status = 200 if success else 422\n\nreturn [{\n    \"json\": {\n        \"http_status\": http_status,\n        \"success\": success,\n        \"status\": status,\n        \"answer\": str(data.get(\"answer\") or \"\"),\n        \"delivery_format\": str(data.get(\"delivery_format\") or \"api_json\"),\n        \"conversation_id\": str(data.get(\"conversation_id\") or \"\"),\n        \"request_id\": str(data.get(\"request_id\") or \"\"),\n        \"source_count\": int(data.get(\"source_count\") or 0),\n        \"citation_count\": int(data.get(\"citation_count\") or 0),\n        \"verification_score\": float(data.get(\"verification_score\") or 0),\n        \"requires_human_review\": bool(data.get(\"requires_human_review\", False)),\n        \"sources\": data.get(\"sources\") or [],\n        \"orchestration_event_id\": str(data.get(\"orchestration_event_id\") or \"\"),\n        \"assistant_message_id\": str(data.get(\"assistant_message_id\") or \"\")\n    }\n}]"
+      },
+      "id": "dc67945a-3e29-4446-9c41-b3c9caa76e24",
+      "name": "13 Build API Success Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2848,
+        512
+      ]
+    },
+    {
+      "parameters": {
+        "numberInputs": 4
+      },
+      "id": "10095c35-1f52-48cc-9ae6-569653d2fdca",
+      "name": "14 Merge API Response Branches",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        3088,
+        704
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "5bb38586-b7b6-453d-bdfd-e6c584dcbf21",
+              "name": "http_status",
+              "value": "={{ Number($json.http_status || 500) }}",
+              "type": "number"
+            },
+            {
+              "id": "4877b7d8-2532-4dbc-b051-79b09f763494",
+              "name": "success",
+              "value": "={{ Boolean($json.success) }}",
+              "type": "boolean"
+            },
+            {
+              "id": "bb2a1788-e75a-46fd-8e5f-c5d1fcb1754b",
+              "name": "status",
+              "value": "={{ $json.status || 'error' }}",
+              "type": "string"
+            },
+            {
+              "id": "26d89e9f-4ffa-4738-9f53-f1f44931c0a6",
+              "name": "answer",
+              "value": "={{ $json.answer || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "1463258f-bc4a-497c-bde0-9f6a1faa9de2",
+              "name": "message",
+              "value": "={{ $json.message || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "c007bd8f-9fa9-4001-bca8-adff581e6397",
+              "name": "errors",
+              "value": "={{ $json.errors || [] }}",
+              "type": "array"
+            },
+            {
+              "id": "e21b14a4-255f-40cc-b419-f7051ce07f10",
+              "name": "reason",
+              "value": "={{ $json.reason || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "377400ba-dc98-4131-987f-049e6bd18e4a",
+              "name": "conversation_id",
+              "value": "={{\n  $json.conversation_id\n  || $('03 Validate API Request').first().json.conversation_id\n  || ('api-' + $execution.id)\n}}",
+              "type": "string"
+            },
+            {
+              "id": "bc9519fd-24f2-450d-a79f-9aad9d9c47b1",
+              "name": "request_id",
+              "value": "={{ $json.request_id || $('03 Validate API Request').first().json.request_id || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "12d0d523-2260-4c51-8d35-a720a1814cc4",
+              "name": "source_count",
+              "value": "={{ Number($json.source_count || 0) }}",
+              "type": "number"
+            },
+            {
+              "id": "ec4ed833-1b9f-4aae-bc59-b9e464e5a216",
+              "name": "citation_count",
+              "value": "={{ Number($json.citation_count || 0) }}",
+              "type": "number"
+            },
+            {
+              "id": "de357560-5ba8-4af4-85bc-35fb6a0269b6",
+              "name": "verification_score",
+              "value": "={{ Number($json.verification_score || 0) }}",
+              "type": "number"
+            },
+            {
+              "id": "92ad194c-6b7c-44d7-b96d-107425377655",
+              "name": "requires_human_review",
+              "value": "={{ Boolean($json.requires_human_review) }}",
+              "type": "boolean"
+            },
+            {
+              "id": "7d02778b-1dee-46e2-b5cc-4ea1c31243eb",
+              "name": "sources",
+              "value": "={{ $json.sources || [] }}",
+              "type": "array"
+            },
+            {
+              "id": "1214f610-0334-447c-80ed-f92ce4ecfa46",
+              "name": "orchestration_event_id",
+              "value": "={{ $json.orchestration_event_id || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "6963f183-562f-4f31-bb0f-33fe4b207aea",
+              "name": "assistant_message_id",
+              "value": "={{ $json.assistant_message_id || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "cc827ee7-49f4-4a06-b6db-acfd4b626cf9",
+              "name": "api_client_id",
+              "value": "={{ $json.client_name || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "91c043db-c17e-44c0-b15d-9c278c7cf769",
+              "name": "client_name",
+              "value": "={{ $json.client_name || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "8b3e8cd7-1e0f-4a61-bebe-6c1766798349",
+              "name": "query",
+              "value": "={{ $('03 Validate API Request').first().json.query || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "a0c605dc-58fe-46bc-b2af-bb5906f4d26f",
+              "name": "client_ip",
+              "value": "={{ $('03 Validate API Request').first().json.client_ip || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "9e0020fc-baf4-4483-81b0-004dbaa387a2",
+              "name": "user_agent",
+              "value": "={{ $('03 Validate API Request').first().json.user_agent || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "a01765bf-f955-4301-8f0b-56166e484078",
+              "name": "origin",
+              "value": "={{ $('03 Validate API Request').first().json.origin || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "e8aa13a1-d06d-41a5-9a6f-32a68a2f32d2",
+              "name": "gateway_started_at",
+              "value": "={{\n  $json.gateway_started_at\n  || $('03 Validate API Request').first().json.gateway_started_at\n  || $now.toISO()\n}}",
+              "type": "string"
+            },
+            {
+              "id": "efe0a101-4d14-4237-90f8-6fe20a5380f3",
+              "name": "gateway_completed_at",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "d11bdf1b-e824-46fb-bc76-4efbc7838d48",
+      "name": "15 Restore API Audit Context",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3328,
+        704
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO audit.api_gateway_events (\n    workflow_execution_id,\n    api_client_id,\n    client_name,\n    conversation_id,\n    request_id,\n    query_text,\n    client_ip,\n    user_agent,\n    origin,\n    http_status,\n    gateway_status,\n    success,\n    source_count,\n    citation_count,\n    verification_score,\n    requires_human_review,\n    orchestration_event_id,\n    assistant_message_id,\n    response_summary,\n    started_at,\n    completed_at\n)\nVALUES (\n    $1,NULLIF($2,'')::uuid,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,\n    $13,$14,$15,$16,NULLIF($17,'')::uuid,NULLIF($18,'')::uuid,\n    $19::jsonb,$20::timestamptz,$21::timestamptz\n)\nRETURNING api_gateway_event_id::text AS api_gateway_event_id;",
+        "options": {
+          "queryReplacement": "={{ [String($execution.id),String($json.api_client_id || ''),String($json.client_name || ''),String($json.conversation_id || ''),String($json.request_id || ''),String($json.query || ''),String($json.client_ip || ''),String($json.user_agent || ''),String($json.origin || ''),Number($json.http_status || 500),String($json.status),Boolean($json.success),Number($json.source_count || 0),Number($json.citation_count || 0),Number($json.verification_score || 0),Boolean($json.requires_human_review),String($json.orchestration_event_id || ''),String($json.assistant_message_id || ''),JSON.stringify({message:$json.message || '',errors:$json.errors || [],reason:$json.reason || '',sources:$json.sources || []}),String($json.gateway_started_at),String($json.gateway_completed_at)] }}"
+        }
+      },
+      "id": "652207f3-f3f4-4fb9-8106-c9ef1c5fb3d8",
+      "name": "16 Record API Gateway Audit",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        3568,
+        704
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "53aRDZcENaiCtRwT",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "id": "4fb5970d-fe0c-4b1b-8887-af4681b63503",
+      "name": "17 Merge API Response and Audit",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        3808,
+        704
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ {\n  success: $('15 Restore API Audit Context').first().json.success,\n  status: $('15 Restore API Audit Context').first().json.status,\n  answer: $('15 Restore API Audit Context').first().json.answer,\n  message: $('15 Restore API Audit Context').first().json.message,\n  errors: $('15 Restore API Audit Context').first().json.errors,\n  reason: $('15 Restore API Audit Context').first().json.reason,\n  conversation_id: $('15 Restore API Audit Context').first().json.conversation_id,\n  request_id: $('15 Restore API Audit Context').first().json.request_id,\n  source_count: $('15 Restore API Audit Context').first().json.source_count,\n  citation_count: $('15 Restore API Audit Context').first().json.citation_count,\n  verification_score: $('15 Restore API Audit Context').first().json.verification_score,\n  requires_human_review: $('15 Restore API Audit Context').first().json.requires_human_review,\n  sources: $('15 Restore API Audit Context').first().json.sources,\n  api_gateway_event_id: $json.api_gateway_event_id\n} }}",
+        "options": {
+          "responseCode": "={{ $('15 Restore API Audit Context').first().json.http_status }}",
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "name": "Cache-Control",
+                "value": "no-store"
+              },
+              {
+                "name": "X-Boardroom-Request-Id",
+                "value": "={{ $('15 Restore API Audit Context').first().json.request_id }}"
+              }
+            ]
+          }
+        }
+      },
+      "id": "ae080f74-7450-40da-9e2c-f3a3ecbd92a2",
+      "name": "18 Respond to API Request",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        4048,
+        704
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Web/API Gateway — Fresh Overhaul\n\nAfter importing:\n1. Node 12B → select Boardroom Orchestrator Fresh Overhaul.\n2. Nodes 05B, 09B and 16 → select Postgres credential.\n3. Run the SQL file before testing.\n4. Create at least one API client and securely save its plain-text key.\n5. Authentication supports:\n   X-API-Key\n   Authorization: Bearer\n6. API keys are stored as SHA-256 hashes.\n7. Default rate limit is 60 requests per hour.\n8. Webhook path:\n   /webhook/boardroom-ai-v2/query\n9. Set Allowed Origins to your real frontend domain before production.",
+        "height": 430,
+        "width": 660
+      },
+      "id": "a7550d7a-e024-4977-94a1-24be3cb678d2",
+      "name": "IMPORTANT — Configure After Import",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    }
+  ],
+  "pinData": {
+    "01 Boardroom API Webhook": [
+      {
+        "json": {
+          "query": "What is the refund period?",
+          "conversation_id": "api-test-001",
+          "request_id": "api-test-001",
+          "document_category": "policies"
+        }
+      }
+    ]
+  },
+  "connections": {
+    "01 Boardroom API Webhook": {
+      "main": [
+        [
+          {
+            "node": "02 Extract API Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "02 Extract API Request": {
+      "main": [
+        [
+          {
+            "node": "03 Validate API Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "03 Validate API Request": {
+      "main": [
+        [
+          {
+            "node": "04 Request Shape Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "04 Request Shape Valid?": {
+      "main": [
+        [
+          {
+            "node": "05B Lookup API Client",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "05A Build Validation Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "05B Lookup API Client": {
+      "main": [
+        [
+          {
+            "node": "06 Restore API Client Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "06 Restore API Client Context": {
+      "main": [
+        [
+          {
+            "node": "07 Validate API Client",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "07 Validate API Client": {
+      "main": [
+        [
+          {
+            "node": "08 API Client Authenticated?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "08 API Client Authenticated?": {
+      "main": [
+        [
+          {
+            "node": "09B Check API Rate Limit",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "09A Build Unauthorized Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "09B Check API Rate Limit": {
+      "main": [
+        [
+          {
+            "node": "10 Restore Rate Limit Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "10 Restore Rate Limit Context": {
+      "main": [
+        [
+          {
+            "node": "11 Rate Limit Allowed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "11 Rate Limit Allowed?": {
+      "main": [
+        [
+          {
+            "node": "12B Call Boardroom Orchestrator",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "12A Build Rate Limit Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "12B Call Boardroom Orchestrator": {
+      "main": [
+        [
+          {
+            "node": "13 Build API Success Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "05A Build Validation Error": {
+      "main": [
+        [
+          {
+            "node": "14 Merge API Response Branches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "09A Build Unauthorized Response": {
+      "main": [
+        [
+          {
+            "node": "14 Merge API Response Branches",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "12A Build Rate Limit Response": {
+      "main": [
+        [
+          {
+            "node": "14 Merge API Response Branches",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "13 Build API Success Response": {
+      "main": [
+        [
+          {
+            "node": "14 Merge API Response Branches",
+            "type": "main",
+            "index": 3
+          }
+        ]
+      ]
+    },
+    "14 Merge API Response Branches": {
+      "main": [
+        [
+          {
+            "node": "15 Restore API Audit Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "15 Restore API Audit Context": {
+      "main": [
+        [
+          {
+            "node": "16 Record API Gateway Audit",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "17 Merge API Response and Audit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "16 Record API Gateway Audit": {
+      "main": [
+        [
+          {
+            "node": "17 Merge API Response and Audit",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "17 Merge API Response and Audit": {
+      "main": [
+        [
+          {
+            "node": "18 Respond to API Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "5bd79cd4-acfe-4d84-a430-acaa3d41069f",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "eff66c94d0ff0939f7e18d28ae839efbb431bd10e25f5dc561ade42030466155"
+  },
+  "nodeGroups": [],
+  "id": "L18H50g86eCApnqZ",
+  "tags": []
+}

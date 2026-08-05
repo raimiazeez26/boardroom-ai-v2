@@ -1,0 +1,960 @@
+{
+  "name": "Boardroom AI v2 — Operations Analytics — Fresh Overhaul",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "aabeb552-ef26-4759-a12d-b913f38a57ce",
+      "name": "01A Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        32,
+        672
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 30
+            }
+          ]
+        }
+      },
+      "id": "787da15a-9b63-49b1-be2e-1e3ada46a38a",
+      "name": "01B Analytics Refresh Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        32,
+        880
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "8f1809ac-d253-4d21-8418-2a68bf54fea6",
+              "name": "lookback_days",
+              "value": 30,
+              "type": "number"
+            },
+            {
+              "id": "ded0bf3e-16e2-437a-9fcd-4e6799e08bd7",
+              "name": "trend_days",
+              "value": 14,
+              "type": "number"
+            },
+            {
+              "id": "67f251a9-f0aa-46f2-ae24-b493f9615e15",
+              "name": "top_limit",
+              "value": 10,
+              "type": "number"
+            },
+            {
+              "id": "d491a82a-4951-4bbc-acc5-f50892ad6c81",
+              "name": "snapshot_started_at",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "1f6a3e78-bb71-47f5-b38d-87aa3d51d43d",
+      "name": "02 Set Analytics Window",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        784
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n    COUNT(*)::INTEGER AS total_requests,\n    COUNT(*) FILTER (WHERE orchestration_status = 'ready')::INTEGER AS successful_requests,\n    COUNT(*) FILTER (WHERE orchestration_status <> 'ready')::INTEGER AS failed_requests,\n    COUNT(*) FILTER (WHERE requires_human_review = TRUE)::INTEGER AS human_review_requests,\n    COALESCE(AVG(verification_score),0)::DOUBLE PRECISION AS average_verification_score,\n    COALESCE(AVG(source_count),0)::DOUBLE PRECISION AS average_source_count,\n    COALESCE(AVG(citation_count),0)::DOUBLE PRECISION AS average_citation_count,\n    COUNT(DISTINCT conversation_id)::INTEGER AS unique_conversations,\n    COUNT(DISTINCT user_id)::INTEGER AS unique_users\nFROM audit.orchestration_events\nWHERE created_at >= NOW() - ($1::INTEGER * INTERVAL '1 day');",
+        "options": {
+          "queryReplacement": "={{ [Number($json.lookback_days)] }}"
+        }
+      },
+      "id": "eeb382b3-6de8-4f2f-ba82-d1fe3e1c5368",
+      "name": "03A Query Usage KPIs",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        480,
+        272
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "53aRDZcENaiCtRwT",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n    COUNT(*)::INTEGER AS retrieval_requests,\n    COUNT(*) FILTER (WHERE retrieval_status = 'evidence_found')::INTEGER AS evidence_found_requests,\n    COUNT(*) FILTER (WHERE retrieval_status = 'no_evidence_found')::INTEGER AS no_evidence_requests,\n    COALESCE(AVG(evidence_count),0)::DOUBLE PRECISION AS average_evidence_count,\n    COALESCE(AVG(source_count),0)::DOUBLE PRECISION AS average_retrieval_source_count,\n    MAX(completed_at) AS latest_retrieval_at\nFROM audit.knowledge_retrieval_events\nWHERE created_at >= NOW() - ($1::INTEGER * INTERVAL '1 day');",
+        "options": {
+          "queryReplacement": "={{ [Number($json.lookback_days)] }}"
+        }
+      },
+      "id": "34cbdfbf-d73a-4a84-83f0-0de78e16e52d",
+      "name": "03B Query Retrieval KPIs",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        480,
+        432
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "53aRDZcENaiCtRwT",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n    COUNT(*)::INTEGER AS verification_requests,\n    COUNT(*) FILTER (WHERE verdict = 'approved')::INTEGER AS approved_count,\n    COUNT(*) FILTER (WHERE verdict = 'approved_with_corrections')::INTEGER AS corrected_count,\n    COUNT(*) FILTER (WHERE verdict = 'review_required')::INTEGER AS review_required_count,\n    COUNT(*) FILTER (WHERE verdict = 'rejected')::INTEGER AS rejected_count,\n    COALESCE(AVG(verification_score),0)::DOUBLE PRECISION AS average_evidence_verification_score\nFROM audit.evidence_verification_events\nWHERE created_at >= NOW() - ($1::INTEGER * INTERVAL '1 day');",
+        "options": {
+          "queryReplacement": "={{ [Number($json.lookback_days)] }}"
+        }
+      },
+      "id": "c39a6eab-b6fe-4f00-96c3-423a8e66af34",
+      "name": "03C Query Verification KPIs",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        480,
+        592
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "53aRDZcENaiCtRwT",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n    COUNT(*) FILTER (WHERE review_status = 'pending')::INTEGER AS pending_reviews,\n    COUNT(*) FILTER (WHERE review_status = 'assigned')::INTEGER AS assigned_reviews,\n    COUNT(*) FILTER (WHERE review_status = 'approved')::INTEGER AS approved_reviews,\n    COUNT(*) FILTER (WHERE review_status = 'corrected')::INTEGER AS corrected_reviews,\n    COUNT(*) FILTER (WHERE review_status = 'rejected')::INTEGER AS rejected_reviews,\n    COUNT(*) FILTER (\n        WHERE review_status IN ('pending','assigned')\n          AND EXTRACT(EPOCH FROM (NOW() - created_at))/60.0 >\n              CASE\n                  WHEN priority = 'critical' THEN 60\n                  WHEN priority = 'high' THEN 240\n                  ELSE 1440\n              END\n    )::INTEGER AS overdue_reviews,\n    COALESCE(AVG(\n        EXTRACT(EPOCH FROM (\n            COALESCE(reviewed_at, NOW()) - created_at\n        )) / 60.0\n    ) FILTER (WHERE review_status IN ('approved','corrected','rejected')),0)\n    AS average_review_minutes\nFROM boardroom.review_queue\nWHERE created_at >= NOW() - ($1::INTEGER * INTERVAL '1 day');",
+        "options": {
+          "queryReplacement": "={{ [Number($json.lookback_days)] }}"
+        }
+      },
+      "id": "d4a6fa27-4a02-4c68-a782-3b143a691f0f",
+      "name": "03D Query Review Queue KPIs",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        480,
+        752
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "53aRDZcENaiCtRwT",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n    (\n        SELECT COUNT(*)\n        FROM audit.telegram_gateway_events\n        WHERE created_at >= NOW() - ($1::INTEGER * INTERVAL '1 day')\n    )::INTEGER AS telegram_requests,\n    (\n        SELECT COUNT(*)\n        FROM audit.telegram_gateway_events\n        WHERE created_at >= NOW() - ($1::INTEGER * INTERVAL '1 day')\n          AND delivery_status = 'delivered'\n    )::INTEGER AS telegram_delivered,\n    (\n        SELECT COUNT(*)\n        FROM audit.telegram_gateway_events\n        WHERE created_at >= NOW() - ($1::INTEGER * INTERVAL '1 day')\n          AND delivery_status <> 'delivered'\n    )::INTEGER AS telegram_failed,\n    (\n        SELECT COUNT(*)\n        FROM audit.api_gateway_events\n        WHERE created_at >= NOW() - ($1::INTEGER * INTERVAL '1 day')\n    )::INTEGER AS api_requests,\n    (\n        SELECT COUNT(*)\n        FROM audit.api_gateway_events\n        WHERE created_at >= NOW() - ($1::INTEGER * INTERVAL '1 day')\n          AND success = TRUE\n    )::INTEGER AS api_successful,\n    (\n        SELECT COUNT(*)\n        FROM audit.api_gateway_events\n        WHERE created_at >= NOW() - ($1::INTEGER * INTERVAL '1 day')\n          AND success = FALSE\n    )::INTEGER AS api_failed;",
+        "options": {
+          "queryReplacement": "={{ [Number($json.lookback_days)] }}"
+        }
+      },
+      "id": "aeecb096-657d-41ee-ae4f-6e57723b0cc4",
+      "name": "03E Query Delivery KPIs",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        480,
+        912
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "53aRDZcENaiCtRwT",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n    COALESCE((\n        SELECT overall_status\n        FROM audit.system_health_events\n        ORDER BY created_at DESC\n        LIMIT 1\n    ), 'unknown') AS latest_health_status,\n    COALESCE((\n        SELECT health_score\n        FROM audit.system_health_events\n        ORDER BY created_at DESC\n        LIMIT 1\n    ), 0)::DOUBLE PRECISION AS latest_health_score,\n    COUNT(*) FILTER (WHERE overall_status = 'critical')::INTEGER AS critical_health_events,\n    COUNT(*) FILTER (WHERE overall_status = 'warning')::INTEGER AS warning_health_events,\n    COUNT(*) FILTER (WHERE overall_status = 'healthy')::INTEGER AS healthy_health_events\nFROM audit.system_health_events\nWHERE created_at >= NOW() - ($1::INTEGER * INTERVAL '1 day');",
+        "options": {
+          "queryReplacement": "={{ [Number($json.lookback_days)] }}"
+        }
+      },
+      "id": "dbc545cf-636c-41e9-87fa-e6f627ccf832",
+      "name": "03F Query System Health KPIs",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        480,
+        1072
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "53aRDZcENaiCtRwT",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n    reviewer_id::text AS reviewer_id,\n    reviewer_name,\n    display_name,\n    maximum_open_cases,\n    open_cases,\n    critical_open_cases,\n    high_open_cases,\n    at_capacity\nFROM boardroom.reviewer_workload\nORDER BY\n    at_capacity DESC,\n    critical_open_cases DESC,\n    high_open_cases DESC,\n    open_cases DESC,\n    display_name ASC\nLIMIT $1::INTEGER;",
+        "options": {
+          "queryReplacement": "={{ [Number($json.top_limit)] }}"
+        }
+      },
+      "id": "069e5aa1-dfce-4d8f-b0be-acf017f82e91",
+      "name": "03G Query Reviewer Workload",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        480,
+        1232
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "53aRDZcENaiCtRwT",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH days AS (\n    SELECT generate_series(\n        CURRENT_DATE - ($1::INTEGER - 1),\n        CURRENT_DATE,\n        INTERVAL '1 day'\n    )::date AS day\n),\norchestration AS (\n    SELECT\n        created_at::date AS day,\n        COUNT(*) AS requests,\n        COUNT(*) FILTER (WHERE orchestration_status = 'ready') AS successful,\n        COUNT(*) FILTER (WHERE requires_human_review = TRUE) AS review_required\n    FROM audit.orchestration_events\n    WHERE created_at >= CURRENT_DATE - ($1::INTEGER - 1)\n    GROUP BY created_at::date\n),\nreviews AS (\n    SELECT\n        created_at::date AS day,\n        COUNT(*) AS reviews_created,\n        COUNT(*) FILTER (WHERE review_status IN ('approved','corrected','rejected')) AS reviews_resolved\n    FROM boardroom.review_queue\n    WHERE created_at >= CURRENT_DATE - ($1::INTEGER - 1)\n    GROUP BY created_at::date\n)\nSELECT\n    d.day,\n    COALESCE(o.requests,0)::INTEGER AS requests,\n    COALESCE(o.successful,0)::INTEGER AS successful_requests,\n    COALESCE(o.review_required,0)::INTEGER AS review_required_requests,\n    COALESCE(r.reviews_created,0)::INTEGER AS reviews_created,\n    COALESCE(r.reviews_resolved,0)::INTEGER AS reviews_resolved\nFROM days d\nLEFT JOIN orchestration o ON o.day = d.day\nLEFT JOIN reviews r ON r.day = d.day\nORDER BY d.day;",
+        "options": {
+          "queryReplacement": "={{ [Number($json.trend_days)] }}"
+        }
+      },
+      "id": "87669dfd-947c-4348-b31b-25589cd5abd2",
+      "name": "03H Query Daily Trends",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        480,
+        1392
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "53aRDZcENaiCtRwT",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "reviewer_workload",
+        "options": {}
+      },
+      "id": "1537483d-273b-4164-a19a-bdb04f3acc6a",
+      "name": "04A Aggregate Reviewer Workload",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        752,
+        1232
+      ]
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "daily_trends",
+        "options": {}
+      },
+      "id": "10e6e008-b7bb-42c6-aaf9-a513663e3d2e",
+      "name": "04B Aggregate Daily Trends",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        752,
+        1392
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "id": "49a176d5-727b-4302-a7fa-132b3aafb920",
+      "name": "05A Merge Usage and Retrieval",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        784,
+        352
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "id": "6c177e9d-ab62-409a-9c95-a5025239ecf6",
+      "name": "05B Merge Verification and Review",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        784,
+        672
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "id": "5250fc3d-6fc2-4bc1-99da-464a562cb11e",
+      "name": "05C Merge Delivery and Health",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        784,
+        992
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "id": "d325d01f-fdda-4448-8e9a-848f21c7a384",
+      "name": "05D Merge Core KPI Groups",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1072,
+        512
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "id": "d9cbdfa8-8107-4174-8af9-61bd00a7d9fe",
+      "name": "05E Merge Operational KPI Groups",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1312,
+        624
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "id": "e1cb4b91-a394-46be-ad54-97cdec593270",
+      "name": "05F Attach Reviewer Workload",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1552,
+        784
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "id": "fb95f01a-bffa-4b73-bbc4-992fc7571796",
+      "name": "05G Attach Daily Trends",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1792,
+        784
+      ]
+    },
+    {
+      "parameters": {
+        "language": "python",
+        "pythonCode": "data = _items[0][\"json\"]\n\ndef num(name, default=0):\n    try:\n        return float(data.get(name, default) or default)\n    except Exception:\n        return float(default)\n\ntotal_requests = int(num(\"total_requests\"))\nsuccessful_requests = int(num(\"successful_requests\"))\nfailed_requests = int(num(\"failed_requests\"))\nreview_required = int(num(\"human_review_requests\"))\nretrieval_requests = int(num(\"retrieval_requests\"))\nevidence_found = int(num(\"evidence_found_requests\"))\nverification_requests = int(num(\"verification_requests\"))\napproved = int(num(\"approved_count\"))\ncorrected = int(num(\"corrected_count\"))\ntelegram_requests = int(num(\"telegram_requests\"))\ntelegram_delivered = int(num(\"telegram_delivered\"))\napi_requests = int(num(\"api_requests\"))\napi_successful = int(num(\"api_successful\"))\n\ndef pct(part, whole):\n    if not whole:\n        return 0.0\n    return round((part / whole) * 100, 2)\n\nkpis = {\n    \"request_success_rate\": pct(successful_requests, total_requests),\n    \"human_review_rate\": pct(review_required, total_requests),\n    \"retrieval_hit_rate\": pct(evidence_found, retrieval_requests),\n    \"verification_approval_rate\": pct(approved + corrected, verification_requests),\n    \"telegram_delivery_rate\": pct(telegram_delivered, telegram_requests),\n    \"api_success_rate\": pct(api_successful, api_requests)\n}\n\nalerts = []\nif kpis[\"request_success_rate\"] < 90 and total_requests > 0:\n    alerts.append(\"Request success rate is below 90%.\")\nif int(num(\"overdue_reviews\")) > 0:\n    alerts.append(\"There are overdue human-review cases.\")\nif str(data.get(\"latest_health_status\") or \"\") == \"critical\":\n    alerts.append(\"The latest system health status is critical.\")\nif int(num(\"telegram_failed\")) > 0:\n    alerts.append(\"Telegram delivery failures were recorded.\")\nif int(num(\"api_failed\")) > 0:\n    alerts.append(\"API failures were recorded.\")\n\nreturn [{\n    \"json\": {\n        **data,\n        \"calculated_kpis\": kpis,\n        \"dashboard_alerts\": alerts,\n        \"dashboard_status\": \"attention_required\" if alerts else \"healthy\",\n        \"snapshot_completed_at\": \"\"\n    }\n}]"
+      },
+      "id": "a587c991-0458-491d-a653-451b47ce4799",
+      "name": "06 Build Dashboard Snapshot",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2032,
+        784
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "5f202731-e3c5-473e-95b9-bd40ab406001",
+              "name": "dashboard_status",
+              "value": "={{ $json.dashboard_status }}",
+              "type": "string"
+            },
+            {
+              "id": "e8770665-3b40-4aef-996e-297de2786b2c",
+              "name": "dashboard_alerts",
+              "value": "={{ $json.dashboard_alerts }}",
+              "type": "array"
+            },
+            {
+              "id": "7f49d1a5-ae87-4b67-be60-12f5d0cfbcc0",
+              "name": "calculated_kpis",
+              "value": "={{ $json.calculated_kpis }}",
+              "type": "object"
+            },
+            {
+              "id": "209fd5c0-f079-451b-9856-1493be8ad422",
+              "name": "usage",
+              "value": "={{ {total_requests:$json.total_requests,successful_requests:$json.successful_requests,failed_requests:$json.failed_requests,human_review_requests:$json.human_review_requests,average_verification_score:$json.average_verification_score,average_source_count:$json.average_source_count,average_citation_count:$json.average_citation_count,unique_conversations:$json.unique_conversations,unique_users:$json.unique_users} }}",
+              "type": "object"
+            },
+            {
+              "id": "864f8e02-dd05-4143-9c05-ed93768cbb2b",
+              "name": "retrieval",
+              "value": "={{ {retrieval_requests:$json.retrieval_requests,evidence_found_requests:$json.evidence_found_requests,no_evidence_requests:$json.no_evidence_requests,average_evidence_count:$json.average_evidence_count,average_retrieval_source_count:$json.average_retrieval_source_count,latest_retrieval_at:$json.latest_retrieval_at} }}",
+              "type": "object"
+            },
+            {
+              "id": "4cac7a80-4904-4943-8208-7daa9bf84768",
+              "name": "verification",
+              "value": "={{ {verification_requests:$json.verification_requests,approved_count:$json.approved_count,corrected_count:$json.corrected_count,review_required_count:$json.review_required_count,rejected_count:$json.rejected_count,average_verification_score:$json.average_evidence_verification_score} }}",
+              "type": "object"
+            },
+            {
+              "id": "cbaa416a-eccb-448c-82d1-2f4989f0e305",
+              "name": "review_queue",
+              "value": "={{ {pending_reviews:$json.pending_reviews,assigned_reviews:$json.assigned_reviews,approved_reviews:$json.approved_reviews,corrected_reviews:$json.corrected_reviews,rejected_reviews:$json.rejected_reviews,overdue_reviews:$json.overdue_reviews,average_review_minutes:$json.average_review_minutes} }}",
+              "type": "object"
+            },
+            {
+              "id": "5e8b7616-bb0e-4a78-8c99-2cf19c894947",
+              "name": "delivery",
+              "value": "={{ {telegram_requests:$json.telegram_requests,telegram_delivered:$json.telegram_delivered,telegram_failed:$json.telegram_failed,api_requests:$json.api_requests,api_successful:$json.api_successful,api_failed:$json.api_failed} }}",
+              "type": "object"
+            },
+            {
+              "id": "d45d9d99-55df-49b6-8cc4-6401eda17904",
+              "name": "health",
+              "value": "={{ {latest_health_status:$json.latest_health_status,latest_health_score:$json.latest_health_score,critical_health_events:$json.critical_health_events,warning_health_events:$json.warning_health_events,healthy_health_events:$json.healthy_health_events} }}",
+              "type": "object"
+            },
+            {
+              "id": "e8694c28-e07f-4920-9b21-46e476c0e95a",
+              "name": "reviewer_workload",
+              "value": "={{ $json.reviewer_workload || [] }}",
+              "type": "array"
+            },
+            {
+              "id": "9729194e-fb14-43da-82b7-12511fdd2f37",
+              "name": "daily_trends",
+              "value": "={{ $json.daily_trends || [] }}",
+              "type": "array"
+            },
+            {
+              "id": "b4666cf7-29f4-4fc8-b346-c8955db47e17",
+              "name": "lookback_days",
+              "value": "={{ $('02 Set Analytics Window').first().json.lookback_days }}",
+              "type": "number"
+            },
+            {
+              "id": "1594e0c5-0db9-4b5f-be1a-4a30e16d3634",
+              "name": "trend_days",
+              "value": "={{ $('02 Set Analytics Window').first().json.trend_days }}",
+              "type": "number"
+            },
+            {
+              "id": "b5e3e833-fb0c-4e46-b0d5-5bea0d2135c3",
+              "name": "snapshot_started_at",
+              "value": "={{ $('02 Set Analytics Window').first().json.snapshot_started_at }}",
+              "type": "string"
+            },
+            {
+              "id": "cd2cae5f-f8a5-4a31-94cd-b80e2599b97d",
+              "name": "snapshot_completed_at",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "872b4c1d-5cf3-43c6-955b-c94be66958a9",
+      "name": "07 Add Snapshot Timestamp",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2272,
+        784
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO audit.operations_analytics_snapshots (\nworkflow_execution_id,dashboard_status,dashboard_alerts,calculated_kpis,\nusage_metrics,retrieval_metrics,verification_metrics,review_queue_metrics,\ndelivery_metrics,health_metrics,reviewer_workload,daily_trends,\nlookback_days,trend_days,started_at,completed_at\n) VALUES (\n$1,$2,$3::jsonb,$4::jsonb,$5::jsonb,$6::jsonb,$7::jsonb,$8::jsonb,\n$9::jsonb,$10::jsonb,$11::jsonb,$12::jsonb,$13,$14,$15::timestamptz,$16::timestamptz\n)\nRETURNING operations_snapshot_id::text AS operations_snapshot_id;",
+        "options": {
+          "queryReplacement": "={{ [String($execution.id),String($json.dashboard_status),JSON.stringify($json.dashboard_alerts || []),JSON.stringify($json.calculated_kpis || {}),JSON.stringify($json.usage || {}),JSON.stringify($json.retrieval || {}),JSON.stringify($json.verification || {}),JSON.stringify($json.review_queue || {}),JSON.stringify($json.delivery || {}),JSON.stringify($json.health || {}),JSON.stringify($json.reviewer_workload || []),JSON.stringify($json.daily_trends || []),Number($json.lookback_days),Number($json.trend_days),String($json.snapshot_started_at),String($json.snapshot_completed_at)] }}"
+        }
+      },
+      "id": "1ae610ad-c90e-4bbe-a16c-d4141810e5ac",
+      "name": "08 Record Analytics Snapshot",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        2512,
+        784
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "53aRDZcENaiCtRwT",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c2ba83f3-6e74-4d08-b93d-599517812c85",
+              "name": "success",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "cdf4e4c9-ec8b-4f59-81c2-a9e1d1ed0193",
+              "name": "status",
+              "value": "={{ $('07 Add Snapshot Timestamp').first().json.dashboard_status }}",
+              "type": "string"
+            },
+            {
+              "id": "4cd34b40-3123-433b-bd19-6c0f251e08c1",
+              "name": "alerts",
+              "value": "={{ $('07 Add Snapshot Timestamp').first().json.dashboard_alerts }}",
+              "type": "array"
+            },
+            {
+              "id": "7f1139cc-8410-4d8d-a54d-7fd534094e14",
+              "name": "kpis",
+              "value": "={{ $('07 Add Snapshot Timestamp').first().json.calculated_kpis }}",
+              "type": "object"
+            },
+            {
+              "id": "da41fbe4-09d9-4a54-b06a-d41a672792e1",
+              "name": "usage",
+              "value": "={{ $('07 Add Snapshot Timestamp').first().json.usage }}",
+              "type": "object"
+            },
+            {
+              "id": "e95f8f3c-d77c-4167-88a0-6af106231b5a",
+              "name": "retrieval",
+              "value": "={{ $('07 Add Snapshot Timestamp').first().json.retrieval }}",
+              "type": "object"
+            },
+            {
+              "id": "30d687af-d94e-4dc6-9180-5c6c1abebe5e",
+              "name": "verification",
+              "value": "={{ $('07 Add Snapshot Timestamp').first().json.verification }}",
+              "type": "object"
+            },
+            {
+              "id": "f2cfe496-2c60-462e-b94b-3847d4b3511a",
+              "name": "review_queue",
+              "value": "={{ $('07 Add Snapshot Timestamp').first().json.review_queue }}",
+              "type": "object"
+            },
+            {
+              "id": "583137b4-4232-4292-af39-d0ba1afb60ed",
+              "name": "delivery",
+              "value": "={{ $('07 Add Snapshot Timestamp').first().json.delivery }}",
+              "type": "object"
+            },
+            {
+              "id": "fcf2854c-df21-49f6-a13e-eda2498e4565",
+              "name": "health",
+              "value": "={{ $('07 Add Snapshot Timestamp').first().json.health }}",
+              "type": "object"
+            },
+            {
+              "id": "f0451d20-d15b-47d4-983b-8261c3ab72af",
+              "name": "reviewer_workload",
+              "value": "={{ $('07 Add Snapshot Timestamp').first().json.reviewer_workload }}",
+              "type": "array"
+            },
+            {
+              "id": "d5bc0560-56b4-424a-a14d-47045f519e7d",
+              "name": "daily_trends",
+              "value": "={{ $('07 Add Snapshot Timestamp').first().json.daily_trends }}",
+              "type": "array"
+            },
+            {
+              "id": "61656a37-2fc3-4e01-83e1-a7ae4ae64cb3",
+              "name": "operations_snapshot_id",
+              "value": "={{ $json.operations_snapshot_id }}",
+              "type": "string"
+            },
+            {
+              "id": "dc51a91e-fac4-44f0-a540-380408148481",
+              "name": "generated_at",
+              "value": "={{ $('07 Add Snapshot Timestamp').first().json.snapshot_completed_at }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "e69995f3-9d65-4e2e-a905-bb24eccf2282",
+      "name": "09 Return Dashboard Feed",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2752,
+        784
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Operations Analytics — Fresh Overhaul\n\nAfter importing:\n1. Run the SQL file first.\n2. Select Postgres credential on Nodes 03A–03H and Node 08.\n3. Default analytics window: 30 days.\n4. Default daily trend window: 14 days.\n5. Default refresh schedule: every 30 minutes.\n6. Output is designed for an admin dashboard/API.\n7. Reviewer workload and daily trends are returned as arrays.\n8. Dashboard alerts are generated from KPI thresholds.",
+        "height": 430,
+        "width": 650
+      },
+      "id": "89385890-be72-451f-aaec-c751323ddb44",
+      "name": "IMPORTANT — Configure After Import",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "01A Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "02 Set Analytics Window",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "01B Analytics Refresh Schedule": {
+      "main": [
+        [
+          {
+            "node": "02 Set Analytics Window",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "02 Set Analytics Window": {
+      "main": [
+        [
+          {
+            "node": "03A Query Usage KPIs",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "03B Query Retrieval KPIs",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "03C Query Verification KPIs",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "03D Query Review Queue KPIs",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "03E Query Delivery KPIs",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "03F Query System Health KPIs",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "03G Query Reviewer Workload",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "03H Query Daily Trends",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "03G Query Reviewer Workload": {
+      "main": [
+        [
+          {
+            "node": "04A Aggregate Reviewer Workload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "03H Query Daily Trends": {
+      "main": [
+        [
+          {
+            "node": "04B Aggregate Daily Trends",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "03A Query Usage KPIs": {
+      "main": [
+        [
+          {
+            "node": "05A Merge Usage and Retrieval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "03B Query Retrieval KPIs": {
+      "main": [
+        [
+          {
+            "node": "05A Merge Usage and Retrieval",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "03C Query Verification KPIs": {
+      "main": [
+        [
+          {
+            "node": "05B Merge Verification and Review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "03D Query Review Queue KPIs": {
+      "main": [
+        [
+          {
+            "node": "05B Merge Verification and Review",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "03E Query Delivery KPIs": {
+      "main": [
+        [
+          {
+            "node": "05C Merge Delivery and Health",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "03F Query System Health KPIs": {
+      "main": [
+        [
+          {
+            "node": "05C Merge Delivery and Health",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "05A Merge Usage and Retrieval": {
+      "main": [
+        [
+          {
+            "node": "05D Merge Core KPI Groups",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "05B Merge Verification and Review": {
+      "main": [
+        [
+          {
+            "node": "05D Merge Core KPI Groups",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "05D Merge Core KPI Groups": {
+      "main": [
+        [
+          {
+            "node": "05E Merge Operational KPI Groups",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "05C Merge Delivery and Health": {
+      "main": [
+        [
+          {
+            "node": "05E Merge Operational KPI Groups",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "05E Merge Operational KPI Groups": {
+      "main": [
+        [
+          {
+            "node": "05F Attach Reviewer Workload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "04A Aggregate Reviewer Workload": {
+      "main": [
+        [
+          {
+            "node": "05F Attach Reviewer Workload",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "05F Attach Reviewer Workload": {
+      "main": [
+        [
+          {
+            "node": "05G Attach Daily Trends",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "04B Aggregate Daily Trends": {
+      "main": [
+        [
+          {
+            "node": "05G Attach Daily Trends",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "05G Attach Daily Trends": {
+      "main": [
+        [
+          {
+            "node": "06 Build Dashboard Snapshot",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "06 Build Dashboard Snapshot": {
+      "main": [
+        [
+          {
+            "node": "07 Add Snapshot Timestamp",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "07 Add Snapshot Timestamp": {
+      "main": [
+        [
+          {
+            "node": "08 Record Analytics Snapshot",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "08 Record Analytics Snapshot": {
+      "main": [
+        [
+          {
+            "node": "09 Return Dashboard Feed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "97e59587-9a08-4e82-b81e-e0630ca387b7",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "eff66c94d0ff0939f7e18d28ae839efbb431bd10e25f5dc561ade42030466155"
+  },
+  "nodeGroups": [],
+  "id": "yOvMgBshlP82RlEr",
+  "tags": []
+}

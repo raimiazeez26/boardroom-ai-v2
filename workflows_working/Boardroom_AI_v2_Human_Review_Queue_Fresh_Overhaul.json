@@ -1,0 +1,1384 @@
+{
+  "name": "Boardroom AI v2 \u2014 Human Review Queue \u2014 Fresh Overhaul",
+  "nodes": [
+    {
+      "id": "eb6e3b2f-bfbc-47a2-97a5-c2595f1c5415",
+      "name": "01 Human Review Input",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -1760,
+        0
+      ],
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "request_id"
+            },
+            {
+              "name": "conversation_id"
+            },
+            {
+              "name": "query"
+            },
+            {
+              "name": "candidate_answer"
+            },
+            {
+              "name": "review_reason"
+            },
+            {
+              "name": "priority"
+            },
+            {
+              "name": "assigned_reviewer"
+            },
+            {
+              "name": "reviewer_action"
+            },
+            {
+              "name": "reviewer_name"
+            },
+            {
+              "name": "reviewer_notes"
+            },
+            {
+              "name": "corrected_answer"
+            },
+            {
+              "name": "source_event_id"
+            },
+            {
+              "name": "source_event_type"
+            },
+            {
+              "name": "channel"
+            },
+            {
+              "name": "user_id"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "a1e55d1d-4afa-4f82-9451-0ca97d18f5a7",
+      "name": "02 Validate Review Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1540,
+        0
+      ],
+      "parameters": {
+        "language": "python",
+        "pythonCode": "data = _items[0][\"json\"]\n\ndef clean(value):\n    if value is None:\n        return \"\"\n    return str(value).strip()\n\nrequest_id = clean(data.get(\"request_id\"))\nconversation_id = clean(data.get(\"conversation_id\"))\nquery = clean(data.get(\"query\"))\ncandidate_answer = clean(data.get(\"candidate_answer\"))\nreview_reason = clean(data.get(\"review_reason\")) or \"manual_review_required\"\npriority = clean(data.get(\"priority\")).lower() or \"normal\"\nassigned_reviewer = clean(data.get(\"assigned_reviewer\"))\nreviewer_action = clean(data.get(\"reviewer_action\")).lower() or \"create\"\nreviewer_name = clean(data.get(\"reviewer_name\"))\nreviewer_notes = clean(data.get(\"reviewer_notes\"))\ncorrected_answer = clean(data.get(\"corrected_answer\"))\nsource_event_id = clean(data.get(\"source_event_id\"))\nsource_event_type = clean(data.get(\"source_event_type\")).lower()\nchannel = clean(data.get(\"channel\")).lower() or \"internal\"\nuser_id = clean(data.get(\"user_id\")) or \"unknown\"\n\nif not request_id:\n    raise ValueError(\"request_id is required\")\nif not conversation_id:\n    raise ValueError(\"conversation_id is required\")\nif not query:\n    raise ValueError(\"query is required\")\n\nallowed_priorities = {\"low\", \"normal\", \"high\", \"critical\"}\nif priority not in allowed_priorities:\n    priority = \"normal\"\n\nallowed_actions = {\"create\", \"approve\", \"reject\", \"correct\", \"assign\", \"reopen\"}\nif reviewer_action not in allowed_actions:\n    raise ValueError(\"Invalid reviewer_action: \" + reviewer_action)\n\nif reviewer_action in {\"approve\", \"reject\", \"correct\", \"assign\", \"reopen\"} and not reviewer_name:\n    raise ValueError(\"reviewer_name is required for reviewer actions\")\n\nif reviewer_action == \"correct\" and not corrected_answer:\n    raise ValueError(\"corrected_answer is required when reviewer_action is correct\")\n\nif reviewer_action == \"create\" and not candidate_answer:\n    candidate_answer = \"\"\n\nreturn [{\n    \"json\": {\n        \"request_id\": request_id,\n        \"conversation_id\": conversation_id,\n        \"query\": query,\n        \"candidate_answer\": candidate_answer,\n        \"review_reason\": review_reason,\n        \"priority\": priority,\n        \"assigned_reviewer\": assigned_reviewer,\n        \"reviewer_action\": reviewer_action,\n        \"reviewer_name\": reviewer_name,\n        \"reviewer_notes\": reviewer_notes,\n        \"corrected_answer\": corrected_answer,\n        \"source_event_id\": source_event_id,\n        \"source_event_type\": source_event_type,\n        \"channel\": channel,\n        \"user_id\": user_id\n    }\n}]",
+        "mode": "runOnceForAllItems"
+      }
+    },
+    {
+      "id": "fae0b67d-e414-47a4-9218-57a6505e121d",
+      "name": "03 Add Review Timestamp",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -1320,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "e873c4a8-58bf-4193-9953-2bfcd1060785",
+              "name": "request_id",
+              "value": "={{ $json.request_id }}",
+              "type": "string"
+            },
+            {
+              "id": "b5fcb10b-d680-415e-81bb-1462ca419ba8",
+              "name": "conversation_id",
+              "value": "={{ $json.conversation_id }}",
+              "type": "string"
+            },
+            {
+              "id": "97af11e0-f89b-4e6a-ac52-6d053717bb12",
+              "name": "query",
+              "value": "={{ $json.query }}",
+              "type": "string"
+            },
+            {
+              "id": "d4723957-846f-44b2-b1bb-db07acd07eda",
+              "name": "candidate_answer",
+              "value": "={{ $json.candidate_answer }}",
+              "type": "string"
+            },
+            {
+              "id": "44a71655-4ad2-49c6-be37-565934a588c0",
+              "name": "review_reason",
+              "value": "={{ $json.review_reason }}",
+              "type": "string"
+            },
+            {
+              "id": "786abaa8-b3dd-4c45-a92d-d7d3cd742ad0",
+              "name": "priority",
+              "value": "={{ $json.priority }}",
+              "type": "string"
+            },
+            {
+              "id": "fd8430b3-2870-4847-b767-3747ba2e91a4",
+              "name": "assigned_reviewer",
+              "value": "={{ $json.assigned_reviewer }}",
+              "type": "string"
+            },
+            {
+              "id": "eaa5b6b6-ad27-4639-9597-c93258000374",
+              "name": "reviewer_action",
+              "value": "={{ $json.reviewer_action }}",
+              "type": "string"
+            },
+            {
+              "id": "cc339153-5492-4bd0-a345-f225fe898534",
+              "name": "reviewer_name",
+              "value": "={{ $json.reviewer_name }}",
+              "type": "string"
+            },
+            {
+              "id": "3486c9df-2286-4f89-a921-5709495d7686",
+              "name": "reviewer_notes",
+              "value": "={{ $json.reviewer_notes }}",
+              "type": "string"
+            },
+            {
+              "id": "5f451642-eff8-4abc-8d6d-4626fc7c469b",
+              "name": "corrected_answer",
+              "value": "={{ $json.corrected_answer }}",
+              "type": "string"
+            },
+            {
+              "id": "7f7fc1cd-711f-4d8e-b9b7-d09fc22c17cc",
+              "name": "source_event_id",
+              "value": "={{ $json.source_event_id }}",
+              "type": "string"
+            },
+            {
+              "id": "fcd18275-0ad5-404f-9d04-fd917ad6817a",
+              "name": "source_event_type",
+              "value": "={{ $json.source_event_type }}",
+              "type": "string"
+            },
+            {
+              "id": "4aacc96d-0f96-4026-b82f-b0a4ba2b0c9f",
+              "name": "channel",
+              "value": "={{ $json.channel }}",
+              "type": "string"
+            },
+            {
+              "id": "86aa9162-63e7-4f7e-bebb-ad698f485457",
+              "name": "user_id",
+              "value": "={{ $json.user_id }}",
+              "type": "string"
+            },
+            {
+              "id": "7ed416ed-5fb6-49d1-b83b-9d86d559a950",
+              "name": "review_started_at",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "4465e387-25b6-44ba-8118-f4a78e30de2e",
+      "name": "04 Route Review Action",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        -1080,
+        0
+      ],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "23800706-52be-4f4c-840d-8476e751e568",
+                    "leftValue": "={{ $json.reviewer_action }}",
+                    "rightValue": "create",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "create"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "27ba890e-51f8-490b-b430-ee72b3195fbb",
+                    "leftValue": "={{ $json.reviewer_action }}",
+                    "rightValue": "assign",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "assign"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "cb81f773-0659-4b1f-afc4-bc6d44f0c495",
+                    "leftValue": "={{ $json.reviewer_action }}",
+                    "rightValue": "approve",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "approve"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "4c1856e8-3bfb-4b11-90e1-e1a54a10445f",
+                    "leftValue": "={{ $json.reviewer_action }}",
+                    "rightValue": "correct",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "correct"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "ebc2ce6e-470c-4eb8-b3ee-865dff4165c1",
+                    "leftValue": "={{ $json.reviewer_action }}",
+                    "rightValue": "reject",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "reject"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "9d9e76ad-f0de-4c8a-bfca-a9057848f0f5",
+                    "leftValue": "={{ $json.reviewer_action }}",
+                    "rightValue": "reopen",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "reopen"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "ce9e0730-e7aa-421d-80a6-118ef5e35f72",
+      "name": "05A Create Review Case",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -820,
+        -420
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO boardroom.review_queue (\n    request_id,\n    conversation_id,\n    user_id,\n    channel,\n    query_text,\n    candidate_answer,\n    review_reason,\n    priority,\n    assigned_reviewer,\n    source_event_id,\n    source_event_type,\n    review_status,\n    created_at,\n    updated_at\n)\nVALUES (\n    $1,$2,$3,$4,$5,$6,$7,$8,NULLIF($9,''),NULLIF($10,'')::uuid,$11,\n    'pending',NOW(),NOW()\n)\nON CONFLICT (request_id)\nDO UPDATE SET\n    conversation_id = EXCLUDED.conversation_id,\n    user_id = EXCLUDED.user_id,\n    channel = EXCLUDED.channel,\n    query_text = EXCLUDED.query_text,\n    candidate_answer = EXCLUDED.candidate_answer,\n    review_reason = EXCLUDED.review_reason,\n    priority = EXCLUDED.priority,\n    assigned_reviewer = COALESCE(EXCLUDED.assigned_reviewer, boardroom.review_queue.assigned_reviewer),\n    source_event_id = COALESCE(EXCLUDED.source_event_id, boardroom.review_queue.source_event_id),\n    source_event_type = EXCLUDED.source_event_type,\n    review_status = CASE\n        WHEN boardroom.review_queue.review_status IN ('approved','corrected','rejected')\n        THEN boardroom.review_queue.review_status\n        ELSE 'pending'\n    END,\n    updated_at = NOW()\nRETURNING\n    review_id::text AS review_id,\n    request_id,\n    conversation_id,\n    query_text,\n    candidate_answer,\n    review_reason,\n    priority,\n    assigned_reviewer,\n    review_status,\n    created_at,\n    updated_at;",
+        "options": {
+          "queryReplacement": "={{ [String($json.request_id),String($json.conversation_id),String($json.user_id),String($json.channel),String($json.query),String($json.candidate_answer || ''),String($json.review_reason),String($json.priority),String($json.assigned_reviewer || ''),String($json.source_event_id || ''),String($json.source_event_type || '')] }}"
+        }
+      }
+    },
+    {
+      "id": "b1556a71-6bd3-4489-b77c-f55eab81a63d",
+      "name": "05B Assign Review Case",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -820,
+        -240
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE boardroom.review_queue\nSET\n    assigned_reviewer = $2,\n    review_status = 'assigned',\n    assigned_at = NOW(),\n    updated_at = NOW()\nWHERE request_id = $1\nRETURNING\n    review_id::text AS review_id,\n    request_id,\n    conversation_id,\n    assigned_reviewer,\n    review_status,\n    priority,\n    updated_at;",
+        "options": {
+          "queryReplacement": "={{ [String($json.request_id),String($json.reviewer_name)] }}"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "a0a7c74c-23d2-4dbf-94ae-1a77603304c1",
+      "name": "05C Approve Review Case",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -820,
+        -60
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE boardroom.review_queue\nSET\n    review_status = 'approved',\n    reviewer_name = $2,\n    reviewer_notes = $3,\n    final_answer = candidate_answer,\n    reviewed_at = NOW(),\n    updated_at = NOW()\nWHERE request_id = $1\nRETURNING\n    review_id::text AS review_id,\n    request_id,\n    conversation_id,\n    query_text,\n    candidate_answer,\n    final_answer,\n    reviewer_name,\n    reviewer_notes,\n    review_status,\n    reviewed_at;",
+        "options": {
+          "queryReplacement": "={{ [String($json.request_id),String($json.reviewer_name),String($json.reviewer_notes || '')] }}"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "f5f9d18b-390c-439a-8768-dbcf500d8cf0",
+      "name": "05D Correct Review Case",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -820,
+        120
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE boardroom.review_queue\nSET\n    review_status = 'corrected',\n    reviewer_name = $2,\n    reviewer_notes = $3,\n    corrected_answer = $4,\n    final_answer = $4,\n    reviewed_at = NOW(),\n    updated_at = NOW()\nWHERE request_id = $1\nRETURNING\n    review_id::text AS review_id,\n    request_id,\n    conversation_id,\n    query_text,\n    candidate_answer,\n    corrected_answer,\n    final_answer,\n    reviewer_name,\n    reviewer_notes,\n    review_status,\n    reviewed_at;",
+        "options": {
+          "queryReplacement": "={{ [String($json.request_id),String($json.reviewer_name),String($json.reviewer_notes || ''),String($json.corrected_answer)] }}"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "0021f9f7-c9a0-4a5e-8790-e418b4099b4b",
+      "name": "05E Reject Review Case",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -820,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE boardroom.review_queue\nSET\n    review_status = 'rejected',\n    reviewer_name = $2,\n    reviewer_notes = $3,\n    final_answer = '',\n    reviewed_at = NOW(),\n    updated_at = NOW()\nWHERE request_id = $1\nRETURNING\n    review_id::text AS review_id,\n    request_id,\n    conversation_id,\n    query_text,\n    candidate_answer,\n    reviewer_name,\n    reviewer_notes,\n    review_status,\n    reviewed_at;",
+        "options": {
+          "queryReplacement": "={{ [String($json.request_id),String($json.reviewer_name),String($json.reviewer_notes || '')] }}"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "ef3d1ae3-7d24-4f3b-a195-664c47ddd276",
+      "name": "05F Reopen Review Case",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -820,
+        480
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE boardroom.review_queue\nSET\n    review_status = 'pending',\n    reviewer_name = $2,\n    reviewer_notes = $3,\n    corrected_answer = NULL,\n    final_answer = NULL,\n    reviewed_at = NULL,\n    updated_at = NOW()\nWHERE request_id = $1\nRETURNING\n    review_id::text AS review_id,\n    request_id,\n    conversation_id,\n    query_text,\n    candidate_answer,\n    reviewer_name,\n    reviewer_notes,\n    review_status,\n    updated_at;",
+        "options": {
+          "queryReplacement": "={{ [String($json.request_id),String($json.reviewer_name),String($json.reviewer_notes || '')] }}"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "e7ca9ed1-0ec7-449c-96f6-a3f5017379b5",
+      "name": "06A Merge Create and Assign",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        -540,
+        -300
+      ],
+      "parameters": {
+        "mode": "append",
+        "numberInputs": 2
+      }
+    },
+    {
+      "id": "d62cbbae-b192-4511-99e9-ecb2bf79a775",
+      "name": "06B Merge Approve and Correct",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        -540,
+        20
+      ],
+      "parameters": {
+        "mode": "append",
+        "numberInputs": 2
+      }
+    },
+    {
+      "id": "0a315330-30c0-4838-bf3e-82ae49d1df46",
+      "name": "06C Merge Reject and Reopen",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        -540,
+        340
+      ],
+      "parameters": {
+        "mode": "append",
+        "numberInputs": 2
+      }
+    },
+    {
+      "id": "1a3ec871-f717-4d3f-89c6-3e548e591eca",
+      "name": "06D Merge Review Actions",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        -280,
+        -140
+      ],
+      "parameters": {
+        "mode": "append",
+        "numberInputs": 2
+      }
+    },
+    {
+      "id": "17a6110d-4977-4045-b1bf-b610047c6795",
+      "name": "06E Merge All Review Outcomes",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        -40,
+        0
+      ],
+      "parameters": {
+        "mode": "append",
+        "numberInputs": 2
+      }
+    },
+    {
+      "id": "8512fc29-8904-4af4-a5f0-5e61f24fda78",
+      "name": "07 Review Case Found?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        200,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "7952f919-3331-4105-a07e-52d0a7e6eb34",
+              "leftValue": "={{ Boolean($json.review_id) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "30551964-c332-4e8b-a61d-d3109c8e8e24",
+      "name": "08A Return Review Case Not Found",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        440,
+        180
+      ],
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "e502df7b-c705-43ac-b777-bcb5bea13ace",
+              "name": "success",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "3740ebcb-31f0-404a-bf02-b3d1ad247e86",
+              "name": "status",
+              "value": "review_case_not_found",
+              "type": "string"
+            },
+            {
+              "id": "c729efef-1acb-438e-a873-aa77acc41b23",
+              "name": "request_id",
+              "value": "={{ $('03 Add Review Timestamp').first().json.request_id }}",
+              "type": "string"
+            },
+            {
+              "id": "69b88d52-0106-4d33-b451-26ad4ba268f1",
+              "name": "message",
+              "value": "No review case was found for the supplied request_id.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "2a4ff7f1-5b5e-43ab-a8b0-3b5c09182dff",
+      "name": "08B Restore Review Context",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        440,
+        -120
+      ],
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "b5d5ac12-2e71-43cf-b0b2-4e823f5c829f",
+              "name": "review_id",
+              "value": "={{ $json.review_id }}",
+              "type": "string"
+            },
+            {
+              "id": "68eb636b-0533-4825-8bbd-8d4d25259612",
+              "name": "request_id",
+              "value": "={{ $json.request_id }}",
+              "type": "string"
+            },
+            {
+              "id": "0eff4123-460b-494f-ba0c-64135b9af923",
+              "name": "conversation_id",
+              "value": "={{ $json.conversation_id || $('03 Add Review Timestamp').first().json.conversation_id }}",
+              "type": "string"
+            },
+            {
+              "id": "c8afcc10-0a9f-4d66-8886-d5729b19b423",
+              "name": "query",
+              "value": "={{ $json.query_text || $('03 Add Review Timestamp').first().json.query }}",
+              "type": "string"
+            },
+            {
+              "id": "28d466bf-7958-4f2f-92d4-32fcc8388215",
+              "name": "candidate_answer",
+              "value": "={{ $json.candidate_answer || $('03 Add Review Timestamp').first().json.candidate_answer }}",
+              "type": "string"
+            },
+            {
+              "id": "78539ddc-010c-4c5f-8217-a1c0ead0e813",
+              "name": "final_answer",
+              "value": "={{ $json.final_answer || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "3a610b8b-42f8-4ddc-a407-a39d01a751e2",
+              "name": "review_status",
+              "value": "={{ $json.review_status }}",
+              "type": "string"
+            },
+            {
+              "id": "f8c7b32f-5601-45e1-9b6c-bb7f666a2917",
+              "name": "priority",
+              "value": "={{ $json.priority || $('03 Add Review Timestamp').first().json.priority }}",
+              "type": "string"
+            },
+            {
+              "id": "773ca9cf-4e05-4b64-9ee8-f1a8c8e2fd7a",
+              "name": "assigned_reviewer",
+              "value": "={{ $json.assigned_reviewer || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "5a428b8c-60b9-4e22-9632-a756c41deff3",
+              "name": "reviewer_name",
+              "value": "={{ $json.reviewer_name || $('03 Add Review Timestamp').first().json.reviewer_name }}",
+              "type": "string"
+            },
+            {
+              "id": "febceca6-8563-45c4-a1a7-e4de864ae08d",
+              "name": "reviewer_notes",
+              "value": "={{ $json.reviewer_notes || $('03 Add Review Timestamp').first().json.reviewer_notes }}",
+              "type": "string"
+            },
+            {
+              "id": "86098a80-df5d-4947-b80a-9b2e4c861d34",
+              "name": "reviewer_action",
+              "value": "={{ $('03 Add Review Timestamp').first().json.reviewer_action }}",
+              "type": "string"
+            },
+            {
+              "id": "8667494e-e04d-4f40-964f-9e3f8b82323f",
+              "name": "review_started_at",
+              "value": "={{ $('03 Add Review Timestamp').first().json.review_started_at }}",
+              "type": "string"
+            },
+            {
+              "id": "c51e830b-fafc-4f6b-8067-126dee416be4",
+              "name": "review_completed_at",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "a5732d48-bca1-475a-a82c-ccccee83b726",
+      "name": "09 Release Approved Answer?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        680,
+        -120
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "204dea82-6d3b-4abf-badf-deca029b4b02",
+              "leftValue": "={{ ['approved','corrected'].includes($json.review_status) && Boolean($json.final_answer) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "62369693-1242-4b88-92e9-b57c949f44f6",
+      "name": "10A Record Released Assistant Message",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        920,
+        -220
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO boardroom.messages (\n    conversation_id,\n    request_id,\n    sender_type,\n    sender_name,\n    channel,\n    message_text,\n    message_status,\n    metadata,\n    created_at\n)\nVALUES (\n    $1,$2,'assistant',$3,'internal',$4,'delivered',$5::jsonb,NOW()\n)\nRETURNING message_id::text AS released_message_id;",
+        "options": {
+          "queryReplacement": "={{ [String($json.conversation_id),String($json.request_id),String($json.reviewer_name || 'Human Reviewer'),String($json.final_answer),JSON.stringify({review_id:$json.review_id,review_status:$json.review_status,reviewer_action:$json.reviewer_action,reviewer_notes:$json.reviewer_notes})] }}"
+        }
+      }
+    },
+    {
+      "id": "35b70c6a-bbb8-43d6-867d-de1a68b8f3cd",
+      "name": "10B No Response Release",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        920,
+        40
+      ],
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "fec84d64-b92d-447e-87e3-1adb8239e750",
+              "name": "released_message_id",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "f6482593-ff59-4927-bde2-9c4d2da8d137",
+              "name": "release_status",
+              "value": "not_released",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "cde1cdad-4b84-41ee-9d87-a10f1cd0a0ef",
+      "name": "11A Normalise Release Result",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1160,
+        -220
+      ],
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a897aaae-eaca-4169-bc40-b37d80669783",
+              "name": "released_message_id",
+              "value": "={{ $json.released_message_id }}",
+              "type": "string"
+            },
+            {
+              "id": "997c4328-b87a-4315-aec0-be41b98417d3",
+              "name": "release_status",
+              "value": "released",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "d326ee97-9bdc-49bf-a960-3dc45c7ecc05",
+      "name": "11B Merge Release Outcomes",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1400,
+        -80
+      ],
+      "parameters": {
+        "mode": "append",
+        "numberInputs": 2
+      }
+    },
+    {
+      "id": "67a971a0-c71c-4f11-9491-57f5f91b5e94",
+      "name": "12 Restore Review Audit Context",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1640,
+        -80
+      ],
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "9b6aed65-86bc-47e7-b821-2b0b37db6598",
+              "name": "review_id",
+              "value": "={{ $('08B Restore Review Context').first().json.review_id }}",
+              "type": "string"
+            },
+            {
+              "id": "bccf9cfd-97df-41d3-bcb0-e73bab5fa0a1",
+              "name": "request_id",
+              "value": "={{ $('08B Restore Review Context').first().json.request_id }}",
+              "type": "string"
+            },
+            {
+              "id": "ba74d4d3-3a91-424a-b1e8-08fb8fe5e91b",
+              "name": "conversation_id",
+              "value": "={{ $('08B Restore Review Context').first().json.conversation_id }}",
+              "type": "string"
+            },
+            {
+              "id": "3be38cbf-5c91-4ac4-a7ba-e8184f09f62b",
+              "name": "query",
+              "value": "={{ $('08B Restore Review Context').first().json.query }}",
+              "type": "string"
+            },
+            {
+              "id": "74ef52c0-5276-4432-a128-6d3a54806499",
+              "name": "candidate_answer",
+              "value": "={{ $('08B Restore Review Context').first().json.candidate_answer }}",
+              "type": "string"
+            },
+            {
+              "id": "f2781b40-3d5b-43ea-82af-8df8cc94cb20",
+              "name": "final_answer",
+              "value": "={{ $('08B Restore Review Context').first().json.final_answer }}",
+              "type": "string"
+            },
+            {
+              "id": "239b7870-10d5-475b-a57d-9e66356adf1a",
+              "name": "review_status",
+              "value": "={{ $('08B Restore Review Context').first().json.review_status }}",
+              "type": "string"
+            },
+            {
+              "id": "d81f50c2-9256-4fe9-b600-bd990c05380a",
+              "name": "priority",
+              "value": "={{ $('08B Restore Review Context').first().json.priority }}",
+              "type": "string"
+            },
+            {
+              "id": "5fd0b172-86ff-4775-85fc-5fb6cbb6e18c",
+              "name": "reviewer_name",
+              "value": "={{ $('08B Restore Review Context').first().json.reviewer_name }}",
+              "type": "string"
+            },
+            {
+              "id": "c67a1caa-f33d-4527-956c-bce7a0be275c",
+              "name": "reviewer_notes",
+              "value": "={{ $('08B Restore Review Context').first().json.reviewer_notes }}",
+              "type": "string"
+            },
+            {
+              "id": "0bc90e69-4742-4aa5-bf76-86757c948bfc",
+              "name": "reviewer_action",
+              "value": "={{ $('08B Restore Review Context').first().json.reviewer_action }}",
+              "type": "string"
+            },
+            {
+              "id": "10b0b305-ad6f-4a27-aba1-8bad92d64234",
+              "name": "released_message_id",
+              "value": "={{ $json.released_message_id || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "6a295df7-0270-4ce1-9750-9d7b3d55bc37",
+              "name": "release_status",
+              "value": "={{ $json.release_status }}",
+              "type": "string"
+            },
+            {
+              "id": "5965a429-d483-4ff6-83c2-1492f6d04683",
+              "name": "review_started_at",
+              "value": "={{ $('08B Restore Review Context').first().json.review_started_at }}",
+              "type": "string"
+            },
+            {
+              "id": "5c5fb502-4d50-4903-ac0d-101ffe6983f0",
+              "name": "review_completed_at",
+              "value": "={{ $('08B Restore Review Context').first().json.review_completed_at }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "67c0cd2a-1132-4926-ac43-2743c14a1c87",
+      "name": "13 Record Human Review Audit",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1880,
+        -80
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO audit.human_review_events (\n    workflow_execution_id,\n    review_id,\n    request_id,\n    conversation_id,\n    reviewer_action,\n    review_status,\n    reviewer_name,\n    reviewer_notes,\n    priority,\n    candidate_answer,\n    final_answer,\n    release_status,\n    released_message_id,\n    started_at,\n    completed_at\n)\nVALUES (\n    $1,$2::uuid,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,\n    NULLIF($13,'')::uuid,$14::timestamptz,$15::timestamptz\n)\nRETURNING human_review_event_id::text AS human_review_event_id;",
+        "options": {
+          "queryReplacement": "={{ [String($execution.id),String($json.review_id),String($json.request_id),String($json.conversation_id),String($json.reviewer_action),String($json.review_status),String($json.reviewer_name || ''),String($json.reviewer_notes || ''),String($json.priority),String($json.candidate_answer || ''),String($json.final_answer || ''),String($json.release_status),String($json.released_message_id || ''),String($json.review_started_at),String($json.review_completed_at)] }}"
+        }
+      }
+    },
+    {
+      "id": "e3ed44de-4d62-4b91-a19a-09f5a0b61305",
+      "name": "14 Return Human Review Result",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2120,
+        -80
+      ],
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "bdde2d5a-684d-4969-9d0b-50edadd261d1",
+              "name": "success",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "26944a20-4497-4c82-8b2a-7f00594db666",
+              "name": "status",
+              "value": "={{ $('12 Restore Review Audit Context').first().json.review_status }}",
+              "type": "string"
+            },
+            {
+              "id": "66689b46-6d9c-45fe-a8b7-10df854241df",
+              "name": "review_id",
+              "value": "={{ $('12 Restore Review Audit Context').first().json.review_id }}",
+              "type": "string"
+            },
+            {
+              "id": "d3389054-3c6a-4f3a-a42e-9860d670897d",
+              "name": "request_id",
+              "value": "={{ $('12 Restore Review Audit Context').first().json.request_id }}",
+              "type": "string"
+            },
+            {
+              "id": "007f9483-d038-4230-98ff-28d31b5de78d",
+              "name": "conversation_id",
+              "value": "={{ $('12 Restore Review Audit Context').first().json.conversation_id }}",
+              "type": "string"
+            },
+            {
+              "id": "4a973ee2-b514-4c0d-b0b7-c29b46e308b3",
+              "name": "final_answer",
+              "value": "={{ $('12 Restore Review Audit Context').first().json.final_answer }}",
+              "type": "string"
+            },
+            {
+              "id": "42f1599b-9d51-4f4a-b12d-69f08fefc8de",
+              "name": "release_status",
+              "value": "={{ $('12 Restore Review Audit Context').first().json.release_status }}",
+              "type": "string"
+            },
+            {
+              "id": "aa37f745-8539-48ee-b8f0-76c12bfc6531",
+              "name": "released_message_id",
+              "value": "={{ $('12 Restore Review Audit Context').first().json.released_message_id }}",
+              "type": "string"
+            },
+            {
+              "id": "e1ac352e-84d6-46ad-a4cc-b9622a8239ae",
+              "name": "human_review_event_id",
+              "value": "={{ $json.human_review_event_id }}",
+              "type": "string"
+            },
+            {
+              "id": "b1586780-e536-474b-bcc6-524425e98436",
+              "name": "reviewer_name",
+              "value": "={{ $('12 Restore Review Audit Context').first().json.reviewer_name }}",
+              "type": "string"
+            },
+            {
+              "id": "5e2effae-2354-405e-8157-0258157e8fcc",
+              "name": "reviewer_notes",
+              "value": "={{ $('12 Restore Review Audit Context').first().json.reviewer_notes }}",
+              "type": "string"
+            },
+            {
+              "id": "0675b179-2647-456c-8a03-fbf3a8d2bd70",
+              "name": "completed_at",
+              "value": "={{ $('12 Restore Review Audit Context').first().json.review_completed_at }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "c6ef6f29-a776-4502-8a64-0b10430c3fb7",
+      "name": "IMPORTANT \u2014 Configure After Import",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -1780,
+        -760
+      ],
+      "parameters": {
+        "content": "## Human Review Queue \u2014 Fresh Overhaul\n\nAfter importing:\n1. Select Postgres credentials on Nodes 05A\u201305F, 10A and 13.\n2. Run the database SQL first.\n3. Supported actions:\n   create\n   assign\n   approve\n   correct\n   reject\n   reopen\n4. `request_id` is the stable case key.\n5. Approve releases the candidate answer.\n6. Correct releases corrected_answer.\n7. Reject never releases an answer.\n8. Every action writes to audit.human_review_events.",
+        "height": 430,
+        "width": 650
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "01 Human Review Input": {
+      "main": [
+        [
+          {
+            "node": "02 Validate Review Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "02 Validate Review Request": {
+      "main": [
+        [
+          {
+            "node": "03 Add Review Timestamp",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "03 Add Review Timestamp": {
+      "main": [
+        [
+          {
+            "node": "04 Route Review Action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "04 Route Review Action": {
+      "main": [
+        [
+          {
+            "node": "05A Create Review Case",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "05B Assign Review Case",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "05C Approve Review Case",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "05D Correct Review Case",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "05E Reject Review Case",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "05F Reopen Review Case",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "05A Create Review Case": {
+      "main": [
+        [
+          {
+            "node": "06A Merge Create and Assign",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "05B Assign Review Case": {
+      "main": [
+        [
+          {
+            "node": "06A Merge Create and Assign",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "05C Approve Review Case": {
+      "main": [
+        [
+          {
+            "node": "06B Merge Approve and Correct",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "05D Correct Review Case": {
+      "main": [
+        [
+          {
+            "node": "06B Merge Approve and Correct",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "05E Reject Review Case": {
+      "main": [
+        [
+          {
+            "node": "06C Merge Reject and Reopen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "05F Reopen Review Case": {
+      "main": [
+        [
+          {
+            "node": "06C Merge Reject and Reopen",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "06A Merge Create and Assign": {
+      "main": [
+        [
+          {
+            "node": "06D Merge Review Actions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "06B Merge Approve and Correct": {
+      "main": [
+        [
+          {
+            "node": "06D Merge Review Actions",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "06D Merge Review Actions": {
+      "main": [
+        [
+          {
+            "node": "06E Merge All Review Outcomes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "06C Merge Reject and Reopen": {
+      "main": [
+        [
+          {
+            "node": "06E Merge All Review Outcomes",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "06E Merge All Review Outcomes": {
+      "main": [
+        [
+          {
+            "node": "07 Review Case Found?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "07 Review Case Found?": {
+      "main": [
+        [
+          {
+            "node": "08B Restore Review Context",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "08A Return Review Case Not Found",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "08B Restore Review Context": {
+      "main": [
+        [
+          {
+            "node": "09 Release Approved Answer?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "09 Release Approved Answer?": {
+      "main": [
+        [
+          {
+            "node": "10A Record Released Assistant Message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "10B No Response Release",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "10A Record Released Assistant Message": {
+      "main": [
+        [
+          {
+            "node": "11A Normalise Release Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "11A Normalise Release Result": {
+      "main": [
+        [
+          {
+            "node": "11B Merge Release Outcomes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "10B No Response Release": {
+      "main": [
+        [
+          {
+            "node": "11B Merge Release Outcomes",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "11B Merge Release Outcomes": {
+      "main": [
+        [
+          {
+            "node": "12 Restore Review Audit Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "12 Restore Review Audit Context": {
+      "main": [
+        [
+          {
+            "node": "13 Record Human Review Audit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "13 Record Human Review Audit": {
+      "main": [
+        [
+          {
+            "node": "14 Return Human Review Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "versionId": "f2e8fb1e-55f6-4ceb-895a-4c6b5d7b09c9",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

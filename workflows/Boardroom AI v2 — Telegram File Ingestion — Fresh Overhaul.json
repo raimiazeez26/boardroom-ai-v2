@@ -1,0 +1,1203 @@
+{
+  "name": "Boardroom AI v2 — Telegram File Ingestion — Fresh Overhaul",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "id": "ef3ddcc3-a8d4-40b2-974c-b583a0fad5a1",
+      "name": "01 Telegram File Trigger",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        32,
+        768
+      ],
+      "webhookId": "4ef1f367-f726-46c5-ac23-1ade2bc58f7a",
+      "credentials": {
+        "telegramApi": {
+          "id": "09G3AzlZNfSiZVUf",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "language": "python",
+        "pythonCode": "data = _items[0][\"json\"]\n\nmessage = data.get(\"message\") or {}\nchat = message.get(\"chat\") or {}\nsender = message.get(\"from\") or {}\ndocument = message.get(\"document\") or {}\n\ndef clean(value):\n    if value is None:\n        return \"\"\n    return str(value).strip()\n\nchat_id = clean(chat.get(\"id\"))\ntelegram_user_id = clean(sender.get(\"id\"))\nusername = clean(sender.get(\"username\"))\nfirst_name = clean(sender.get(\"first_name\"))\nlast_name = clean(sender.get(\"last_name\"))\ndisplay_name = (first_name + \" \" + last_name).strip() or username or \"Telegram User\"\n\nfile_id = clean(document.get(\"file_id\"))\nfile_unique_id = clean(document.get(\"file_unique_id\"))\nfile_name = clean(document.get(\"file_name\"))\nmime_type = clean(document.get(\"mime_type\")).lower()\nfile_size = document.get(\"file_size\") or 0\ncaption = clean(message.get(\"caption\"))\n\nreturn [{\n    \"json\": {\n        \"chat_id\": chat_id,\n        \"telegram_user_id\": telegram_user_id or chat_id,\n        \"telegram_username\": username,\n        \"display_name\": display_name,\n        \"message_id\": clean(message.get(\"message_id\")),\n        \"file_id\": file_id,\n        \"file_unique_id\": file_unique_id,\n        \"file_name\": file_name,\n        \"mime_type\": mime_type,\n        \"file_size\": int(file_size or 0),\n        \"caption\": caption,\n        \"chat_type\": clean(chat.get(\"type\")),\n        \"has_document\": bool(file_id),\n        \"raw_update\": data\n    }\n}]"
+      },
+      "id": "66347964-2ef8-4a73-8db3-18b45a459a13",
+      "name": "02 Extract Telegram File Metadata",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        768
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "9dbde1a9-b80c-4c4a-bae1-447dece437dd",
+              "leftValue": "={{ $json.has_document }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "e0744652-1e7c-4b83-8391-329ca56ac719",
+      "name": "03 Has Telegram Document?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        464,
+        768
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chat_id }}",
+        "text": "Please upload a supported document file. Supported formats: PDF, DOCX, TXT, CSV, Markdown and JSON.",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "d4319340-2264-4060-89ea-127d6cb533c5",
+      "name": "04A Send File Required Reply",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        688,
+        992
+      ],
+      "webhookId": "7aa4a72a-b5b7-4057-8c48-058cf26a0a2b",
+      "credentials": {
+        "telegramApi": {
+          "id": "09G3AzlZNfSiZVUf",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n    telegram_user_id,\n    display_name,\n    access_level,\n    is_active,\n    can_upload_documents,\n    default_upload_category\nFROM boardroom.telegram_users\nWHERE telegram_user_id = $1\nLIMIT 1;",
+        "options": {
+          "queryReplacement": "={{ [String($json.telegram_user_id)] }}"
+        }
+      },
+      "id": "acb389d7-5820-41ee-bade-ae117241055e",
+      "name": "04B Lookup Telegram Upload Access",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        688,
+        688
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "postgres": {
+          "id": "53aRDZcENaiCtRwT",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cbfaf86a-86b5-4242-bb23-9abeed706b52",
+              "name": "chat_id",
+              "value": "={{ $('02 Extract Telegram File Metadata').first().json.chat_id }}",
+              "type": "string"
+            },
+            {
+              "id": "1fddff01-2489-43f1-9b18-41beb09e453e",
+              "name": "telegram_user_id",
+              "value": "={{ $('02 Extract Telegram File Metadata').first().json.telegram_user_id }}",
+              "type": "string"
+            },
+            {
+              "id": "9874a3a6-bfb3-4045-9514-fffad86e0a71",
+              "name": "display_name",
+              "value": "={{ $json.display_name || $('02 Extract Telegram File Metadata').first().json.display_name }}",
+              "type": "string"
+            },
+            {
+              "id": "61032037-99fe-467c-8f3f-f839a4d35dde",
+              "name": "file_id",
+              "value": "={{ $('02 Extract Telegram File Metadata').first().json.file_id }}",
+              "type": "string"
+            },
+            {
+              "id": "3f3684d5-a46d-4693-bad8-3f09d744fc38",
+              "name": "file_unique_id",
+              "value": "={{ $('02 Extract Telegram File Metadata').first().json.file_unique_id }}",
+              "type": "string"
+            },
+            {
+              "id": "23610741-1144-4db2-a752-628a3223e37f",
+              "name": "file_name",
+              "value": "={{ $('02 Extract Telegram File Metadata').first().json.file_name }}",
+              "type": "string"
+            },
+            {
+              "id": "433537d4-2a92-4498-a9e1-a50dd6a1d7eb",
+              "name": "mime_type",
+              "value": "={{ $('02 Extract Telegram File Metadata').first().json.mime_type }}",
+              "type": "string"
+            },
+            {
+              "id": "41ef0ddf-6d5f-4431-92e5-af797a76eed5",
+              "name": "file_size",
+              "value": "={{ $('02 Extract Telegram File Metadata').first().json.file_size }}",
+              "type": "number"
+            },
+            {
+              "id": "b43e9b92-9081-4379-99a6-fae3d025d615",
+              "name": "caption",
+              "value": "={{ $('02 Extract Telegram File Metadata').first().json.caption }}",
+              "type": "string"
+            },
+            {
+              "id": "a630d431-9793-40ed-86db-be1d9e8afd3a",
+              "name": "message_id",
+              "value": "={{ $('02 Extract Telegram File Metadata').first().json.message_id }}",
+              "type": "string"
+            },
+            {
+              "id": "45f3de3b-d2d4-4793-be5c-d64e639225cb",
+              "name": "access_level",
+              "value": "={{ $json.access_level || 'internal' }}",
+              "type": "string"
+            },
+            {
+              "id": "11debab2-1393-49bb-baa1-0b52d530346b",
+              "name": "is_active",
+              "value": "={{ Boolean($json.is_active) }}",
+              "type": "boolean"
+            },
+            {
+              "id": "6eb03465-cdbf-4377-89f8-9d23023fe49b",
+              "name": "can_upload_documents",
+              "value": "={{ Boolean($json.can_upload_documents) }}",
+              "type": "boolean"
+            },
+            {
+              "id": "7cacaf79-265a-4951-be9c-1507da823070",
+              "name": "default_upload_category",
+              "value": "={{ $json.default_upload_category || 'general' }}",
+              "type": "string"
+            },
+            {
+              "id": "a721b1c5-479f-46e5-ae9e-ed301b67646f",
+              "name": "upload_request_id",
+              "value": "={{ 'tg-upload-' + $('02 Extract Telegram File Metadata').first().json.chat_id + '-' + $('02 Extract Telegram File Metadata').first().json.message_id }}",
+              "type": "string"
+            },
+            {
+              "id": "3a84b49b-9047-480e-b7fb-5d3d0d551e95",
+              "name": "upload_started_at",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "e58267f6-5f65-4cfc-b7a6-2edfcd837d0e",
+      "name": "05 Restore Upload Context",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        912,
+        688
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "bcfdf42e-0e4d-4e4e-a8e3-2acff55835fb",
+              "leftValue": "={{ $json.is_active && $json.can_upload_documents }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "3ac79f1f-8e54-45ca-8819-06c2a8cef7e3",
+      "name": "06 Upload Authorised?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1120,
+        688
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chat_id }}",
+        "text": "You are not authorised to upload documents to Boardroom AI.",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "d27c04c3-da8c-4ce0-9f74-57058babb5b3",
+      "name": "07A Send Upload Access Denied",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1360,
+        944
+      ],
+      "webhookId": "66613c7e-1725-4a89-948f-1662286841ea",
+      "credentials": {
+        "telegramApi": {
+          "id": "09G3AzlZNfSiZVUf",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "language": "python",
+        "pythonCode": "data = _items[0][\"json\"]\n\nfile_name = str(data.get(\"file_name\") or \"\").strip()\nmime_type = str(data.get(\"mime_type\") or \"\").strip().lower()\nfile_size = int(data.get(\"file_size\") or 0)\n\nallowed_extensions = {\n    \".pdf\", \".docx\", \".txt\", \".csv\", \".md\", \".markdown\", \".json\"\n}\nallowed_mime_types = {\n    \"application/pdf\",\n    \"application/vnd.openxmlformats-officedocument.wordprocessingml.document\",\n    \"text/plain\",\n    \"text/csv\",\n    \"text/markdown\",\n    \"application/json\"\n}\n\nextension = \"\"\ndot = file_name.rfind(\".\")\nif dot != -1:\n    extension = file_name[dot:].lower()\n\nmax_size_bytes = 20 * 1024 * 1024\n\nerrors = []\nif extension not in allowed_extensions and mime_type not in allowed_mime_types:\n    errors.append(\"Unsupported file type.\")\nif file_size <= 0:\n    errors.append(\"File size is missing.\")\nif file_size > max_size_bytes:\n    errors.append(\"File exceeds the 20 MB upload limit.\")\n\ncaption = str(data.get(\"caption\") or \"\").strip()\ncategory = str(data.get(\"default_upload_category\") or \"general\").strip().lower()\ntitle = file_name\n\n# Optional caption format:\n# category:policies | title:Refund Policy | version:2\nversion = \"1\"\nif caption:\n    parts = caption.split(\"|\")\n    for part in parts:\n        text = part.strip()\n        lower = text.lower()\n        if lower.startswith(\"category:\"):\n            category = text.split(\":\", 1)[1].strip().lower() or category\n        elif lower.startswith(\"title:\"):\n            title = text.split(\":\", 1)[1].strip() or title\n        elif lower.startswith(\"version:\"):\n            version = text.split(\":\", 1)[1].strip() or version\n\nreturn [{\n    \"json\": {\n        **data,\n        \"extension\": extension,\n        \"file_valid\": len(errors) == 0,\n        \"validation_errors\": errors,\n        \"document_category\": category,\n        \"document_title\": title,\n        \"document_version\": version,\n        \"maximum_file_size_bytes\": max_size_bytes\n    }\n}]"
+      },
+      "id": "29e6d723-25d7-4444-bead-09ef9a1928ac",
+      "name": "07B Validate Telegram File",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1360,
+        624
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "e8040357-98f7-488d-bd2b-cef399f02ddf",
+              "leftValue": "={{ $json.file_valid }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "677b088f-3ee0-441f-93b6-4dfc8a371462",
+      "name": "08 File Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1600,
+        624
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chat_id }}",
+        "text": "={{ 'The file could not be accepted: ' + ($json.validation_errors || []).join(' ') }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "57573fcd-e473-4c98-b064-49ff33c05d1f",
+      "name": "09A Send Invalid File Reply",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1840,
+        880
+      ],
+      "webhookId": "1180c88c-6701-4f12-8832-384e8a20762c",
+      "credentials": {
+        "telegramApi": {
+          "id": "09G3AzlZNfSiZVUf",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "sendChatAction",
+        "chatId": "={{ $json.chat_id }}"
+      },
+      "id": "9c803969-ff18-4793-8cf1-14403b3be51f",
+      "name": "09B Send Upload Processing Action",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1840,
+        544
+      ],
+      "webhookId": "5047f430-0670-4fee-8b99-406d57e4ae75",
+      "credentials": {
+        "telegramApi": {
+          "id": "09G3AzlZNfSiZVUf",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "file",
+        "fileId": "={{ $('07B Validate Telegram File').first().json.file_id }}",
+        "additionalFields": {}
+      },
+      "id": "7ae730be-a34f-45f4-bf6d-bcebc6325cd8",
+      "name": "10 Download Telegram File",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2080,
+        544
+      ],
+      "webhookId": "fb3d527a-eba0-4657-b044-158797c15128",
+      "credentials": {
+        "telegramApi": {
+          "id": "09G3AzlZNfSiZVUf",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "6bee73c9-77ce-487d-8f62-22b0e8aa2810",
+              "name": "document_name",
+              "value": "={{ $('07B Validate Telegram File').first().json.document_title }}",
+              "type": "string"
+            },
+            {
+              "id": "bc9b1e34-5f45-4341-8678-15ee46ffdeb7",
+              "name": "document_category",
+              "value": "={{ $('07B Validate Telegram File').first().json.document_category }}",
+              "type": "string"
+            },
+            {
+              "id": "8a4bba99-ad25-4cbb-b877-1dfc7758529f",
+              "name": "document_version",
+              "value": "={{ $('07B Validate Telegram File').first().json.document_version }}",
+              "type": "string"
+            },
+            {
+              "id": "14f5f815-f0b0-4211-b403-937d1a803100",
+              "name": "access_level",
+              "value": "={{ $('05 Restore Upload Context').first().json.access_level }}",
+              "type": "string"
+            },
+            {
+              "id": "17996d0c-c58a-4338-88e3-2a209bea2b2f",
+              "name": "source_type",
+              "value": "telegram_upload",
+              "type": "string"
+            },
+            {
+              "id": "76002467-c25c-4798-bfe4-5f902d2b624e",
+              "name": "source_uri",
+              "value": "={{ 'telegram://' + $('05 Restore Upload Context').first().json.chat_id + '/' + $('05 Restore Upload Context').first().json.message_id }}",
+              "type": "string"
+            },
+            {
+              "id": "9acd7198-35d9-4bb1-81c5-82540a03864b",
+              "name": "uploaded_by",
+              "value": "={{ $('05 Restore Upload Context').first().json.display_name }}",
+              "type": "string"
+            },
+            {
+              "id": "5f44d42a-06dd-43db-85ec-e99c2c21fb1a",
+              "name": "upload_request_id",
+              "value": "={{ $('05 Restore Upload Context').first().json.upload_request_id }}",
+              "type": "string"
+            },
+            {
+              "id": "7d0ef2b7-69da-4654-bf0c-653b8cfde570",
+              "name": "telegram_file_unique_id",
+              "value": "={{ $('05 Restore Upload Context').first().json.file_unique_id }}",
+              "type": "string"
+            },
+            {
+              "id": "b2094b3b-3e72-4b14-b641-f8edbc5aefc1",
+              "name": "original_file_name",
+              "value": "={{ $('05 Restore Upload Context').first().json.file_name }}",
+              "type": "string"
+            },
+            {
+              "id": "68f457aa-77b8-4562-bd29-94fdaefb6e75",
+              "name": "mime_type",
+              "value": "={{ $('05 Restore Upload Context').first().json.mime_type }}",
+              "type": "string"
+            },
+            {
+              "id": "9edee460-2dfa-444c-b1a0-47b676dadaf8",
+              "name": "file_size",
+              "value": "={{ $('05 Restore Upload Context').first().json.file_size }}",
+              "type": "number"
+            },
+            {
+              "id": "b66fdbc6-34ae-490d-826d-220246832f04",
+              "name": "chat_id",
+              "value": "={{ $('05 Restore Upload Context').first().json.chat_id }}",
+              "type": "string"
+            },
+            {
+              "id": "0a801fcf-8727-45f3-95b9-0c4a0df49f6e",
+              "name": "telegram_user_id",
+              "value": "={{ $('05 Restore Upload Context').first().json.telegram_user_id }}",
+              "type": "string"
+            },
+            {
+              "id": "375ec81b-2855-48a0-be25-dad52b7ab6e3",
+              "name": "upload_started_at",
+              "value": "={{ $('05 Restore Upload Context').first().json.upload_started_at }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "edcbf910-cf84-4723-a5bf-03963e4779db",
+      "name": "11 Prepare Document Ingestion Payload",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2320,
+        544
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "",
+          "mode": "list",
+          "cachedResultName": "Boardroom AI v2 — Document Ingestion — Fresh Overhaul"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "547827e7-38d6-49d6-a259-d4227247391e",
+      "name": "12 Call Document Ingestion",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        2560,
+        544
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "4580292a-2b2b-4b80-8ef9-0e3fcbb6c529",
+              "leftValue": "={{ Boolean($json.document_id) && ($json.status === 'indexed' || $json.status === 'completed' || $json.success === true) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "47dca3ae-b8df-4837-b589-9c9039b55814",
+      "name": "13 Ingestion Successful?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2800,
+        544
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "460cb9da-9a23-40ba-ae56-4fc73aa36426",
+              "name": "success",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "7ddf3946-26a8-4868-a19a-3c463931a682",
+              "name": "status",
+              "value": "ingestion_failed",
+              "type": "string"
+            },
+            {
+              "id": "51abf25c-f233-4ec2-83a0-d3811e3a98bd",
+              "name": "document_id",
+              "value": "={{ $json.document_id || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "d1f30f31-32d2-43a7-bd3c-2c124c250db0",
+              "name": "vector_count",
+              "value": "={{ Number($json.vector_count || 0) }}",
+              "type": "number"
+            },
+            {
+              "id": "09fc1cc0-1781-43ed-9295-07010d847bcb",
+              "name": "failure_reason",
+              "value": "={{ $json.error || $json.reason || 'Document ingestion did not complete successfully.' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "ca5d86b3-f57f-49c5-b8e5-c15b7aeccfbd",
+      "name": "14A Build Upload Failure Result",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3040,
+        784
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "5d8875f8-e954-40e8-9a9c-a944fc3d036a",
+              "name": "success",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "1e3c962a-938b-4d5e-b9a1-a14231142ab2",
+              "name": "status",
+              "value": "indexed",
+              "type": "string"
+            },
+            {
+              "id": "eeeebb10-9725-429f-9e81-3f3664023801",
+              "name": "document_id",
+              "value": "={{ $json.document_id }}",
+              "type": "string"
+            },
+            {
+              "id": "3f00cdf2-be64-46c6-818e-a16dbe6b3c10",
+              "name": "document_name",
+              "value": "={{ $json.document_name || $('11 Prepare Document Ingestion Payload').first().json.document_name }}",
+              "type": "string"
+            },
+            {
+              "id": "ce24c4d1-7267-4f21-bc57-bf6234c258f0",
+              "name": "vector_count",
+              "value": "={{ Number($json.vector_count || $json.chunk_count || 0) }}",
+              "type": "number"
+            },
+            {
+              "id": "4953ccf6-e9f4-484a-b486-56c659349ad4",
+              "name": "ingestion_event_id",
+              "value": "={{ $json.ingestion_event_id || '' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "7aa4794f-b772-4578-b34a-0d6c0cfea7c1",
+      "name": "14B Build Upload Success Result",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3040,
+        464
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "d7ee2c96-5cc5-4c82-b99f-dc2c996450c9",
+      "name": "15 Merge Upload Outcomes",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        3280,
+        624
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "3fec14a6-776d-4f0d-b58b-58b43f16c28c",
+              "name": "success",
+              "value": "={{ $json.success }}",
+              "type": "boolean"
+            },
+            {
+              "id": "78b5a6d2-6bad-4fdf-a73b-9650a37a224f",
+              "name": "status",
+              "value": "={{ $json.status }}",
+              "type": "string"
+            },
+            {
+              "id": "0d25be49-49ac-4156-903f-d6be492ae702",
+              "name": "document_id",
+              "value": "={{ $json.document_id || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "9d8e2426-7aa8-4dde-bce5-66f37cf78123",
+              "name": "document_name",
+              "value": "={{ $json.document_name || $('11 Prepare Document Ingestion Payload').first().json.document_name }}",
+              "type": "string"
+            },
+            {
+              "id": "79ed4fc7-a938-4eda-8065-372f1aea5c87",
+              "name": "vector_count",
+              "value": "={{ Number($json.vector_count || 0) }}",
+              "type": "number"
+            },
+            {
+              "id": "ade02201-4ac9-4eb7-a45e-db75eff6d083",
+              "name": "ingestion_event_id",
+              "value": "={{ $json.ingestion_event_id || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "869091ed-de49-4c84-b00d-0c366ecafc2a",
+              "name": "failure_reason",
+              "value": "={{ $json.failure_reason || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "9ec71a76-a16d-4425-82b9-97c805525d96",
+              "name": "upload_request_id",
+              "value": "={{ $('11 Prepare Document Ingestion Payload').first().json.upload_request_id }}",
+              "type": "string"
+            },
+            {
+              "id": "2cb08f21-f518-4b4b-aa5d-98369a9771f2",
+              "name": "telegram_user_id",
+              "value": "={{ $('11 Prepare Document Ingestion Payload').first().json.telegram_user_id }}",
+              "type": "string"
+            },
+            {
+              "id": "c1c38c3c-4485-4f21-8b26-e22fdd7f5f99",
+              "name": "chat_id",
+              "value": "={{ $('11 Prepare Document Ingestion Payload').first().json.chat_id }}",
+              "type": "string"
+            },
+            {
+              "id": "ca29d375-f251-405f-9783-596dfd2b9ecc",
+              "name": "file_unique_id",
+              "value": "={{ $('11 Prepare Document Ingestion Payload').first().json.telegram_file_unique_id }}",
+              "type": "string"
+            },
+            {
+              "id": "de7219c1-b1c7-484c-97b9-ba16d6460811",
+              "name": "file_name",
+              "value": "={{ $('11 Prepare Document Ingestion Payload').first().json.original_file_name }}",
+              "type": "string"
+            },
+            {
+              "id": "1dad9852-ca47-4bff-aeed-445f79c8e865",
+              "name": "mime_type",
+              "value": "={{ $('11 Prepare Document Ingestion Payload').first().json.mime_type }}",
+              "type": "string"
+            },
+            {
+              "id": "290d0913-1b71-4978-bff4-f37b70f48252",
+              "name": "file_size",
+              "value": "={{ $('11 Prepare Document Ingestion Payload').first().json.file_size }}",
+              "type": "number"
+            },
+            {
+              "id": "05911307-70ba-4803-9702-9485ead5e281",
+              "name": "document_category",
+              "value": "={{ $('11 Prepare Document Ingestion Payload').first().json.document_category }}",
+              "type": "string"
+            },
+            {
+              "id": "bdf07c8c-7d88-4b74-adf6-ea214df45274",
+              "name": "document_version",
+              "value": "={{ $('11 Prepare Document Ingestion Payload').first().json.document_version }}",
+              "type": "string"
+            },
+            {
+              "id": "ed3c7f9b-2c4d-4556-82e7-f081e95dc14b",
+              "name": "access_level",
+              "value": "={{ $('11 Prepare Document Ingestion Payload').first().json.access_level }}",
+              "type": "string"
+            },
+            {
+              "id": "518d67b9-b1c7-4bbf-b3c6-5d9969fc943d",
+              "name": "uploaded_by",
+              "value": "={{ $('11 Prepare Document Ingestion Payload').first().json.uploaded_by }}",
+              "type": "string"
+            },
+            {
+              "id": "31bb89be-a9ab-401f-9099-19b19d4e881c",
+              "name": "upload_started_at",
+              "value": "={{ $('11 Prepare Document Ingestion Payload').first().json.upload_started_at }}",
+              "type": "string"
+            },
+            {
+              "id": "9e130482-553c-4da4-8c22-7ba128733b94",
+              "name": "upload_completed_at",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "7e696083-07f0-4ead-8c0e-eee8b734ffcc",
+      "name": "16 Restore Upload Audit Context",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3520,
+        624
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO audit.telegram_file_ingestion_events (\nworkflow_execution_id,upload_request_id,telegram_user_id,chat_id,\nfile_unique_id,file_name,mime_type,file_size,document_category,\ndocument_version,access_level,uploaded_by,ingestion_status,document_id,\nvector_count,ingestion_event_id,failure_reason,started_at,completed_at\n)\nVALUES (\n$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,\nNULLIF($14,'')::uuid,$15,NULLIF($16,'')::uuid,$17,\n$18::timestamptz,$19::timestamptz\n)\nRETURNING telegram_file_ingestion_event_id::text AS telegram_file_ingestion_event_id;",
+        "options": {
+          "queryReplacement": "={{ [String($execution.id),String($json.upload_request_id),String($json.telegram_user_id),String($json.chat_id),String($json.file_unique_id),String($json.file_name),String($json.mime_type),Number($json.file_size || 0),String($json.document_category),String($json.document_version),String($json.access_level),String($json.uploaded_by),String($json.status),String($json.document_id || ''),Number($json.vector_count || 0),String($json.ingestion_event_id || ''),String($json.failure_reason || ''),String($json.upload_started_at),String($json.upload_completed_at)] }}"
+        }
+      },
+      "id": "18ab593d-5ee7-4d7e-9d09-f3fd38026c23",
+      "name": "17 Record Telegram File Ingestion Audit",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        3760,
+        624
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "53aRDZcENaiCtRwT",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('16 Restore Upload Audit Context').first().json.chat_id }}",
+        "text": "={{ $('16 Restore Upload Audit Context').first().json.success ? ('Document indexed successfully.\\n\\nName: ' + $('16 Restore Upload Audit Context').first().json.document_name + '\\nCategory: ' + $('16 Restore Upload Audit Context').first().json.document_category + '\\nVersion: ' + $('16 Restore Upload Audit Context').first().json.document_version + '\\nVectors: ' + $('16 Restore Upload Audit Context').first().json.vector_count) : ('Document upload failed.\\n\\nReason: ' + $('16 Restore Upload Audit Context').first().json.failure_reason) }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "59caa92e-fb2e-4ca7-99be-a0550360e90c",
+      "name": "18 Send Telegram Upload Result",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        4000,
+        624
+      ],
+      "webhookId": "15f506cd-38f1-47fb-8e43-59835d2f839c",
+      "credentials": {
+        "telegramApi": {
+          "id": "09G3AzlZNfSiZVUf",
+          "name": "Telegram account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "e878814b-bec1-4e23-92b1-4f8c604383f0",
+              "name": "success",
+              "value": "={{ $('16 Restore Upload Audit Context').first().json.success }}",
+              "type": "boolean"
+            },
+            {
+              "id": "5a73c879-3c67-472d-a4b7-276f52fb9107",
+              "name": "status",
+              "value": "={{ $('16 Restore Upload Audit Context').first().json.status }}",
+              "type": "string"
+            },
+            {
+              "id": "6b50cb1f-8ac9-46a9-9fd5-7fd55151cd8c",
+              "name": "document_id",
+              "value": "={{ $('16 Restore Upload Audit Context').first().json.document_id }}",
+              "type": "string"
+            },
+            {
+              "id": "e1694bf4-07f9-4850-8d86-2b053b34ea57",
+              "name": "document_name",
+              "value": "={{ $('16 Restore Upload Audit Context').first().json.document_name }}",
+              "type": "string"
+            },
+            {
+              "id": "33a90b4a-7159-46e9-8fb2-57eead426b3b",
+              "name": "vector_count",
+              "value": "={{ $('16 Restore Upload Audit Context').first().json.vector_count }}",
+              "type": "number"
+            },
+            {
+              "id": "5fa3f29c-ce2c-4ddd-a3ab-0e3b6e82553d",
+              "name": "upload_request_id",
+              "value": "={{ $('16 Restore Upload Audit Context').first().json.upload_request_id }}",
+              "type": "string"
+            },
+            {
+              "id": "adb302d5-2396-49d5-9f95-1eb9133413d0",
+              "name": "telegram_file_ingestion_event_id",
+              "value": "={{ $('17 Record Telegram File Ingestion Audit').first().json.telegram_file_ingestion_event_id }}",
+              "type": "string"
+            },
+            {
+              "id": "6b177ee1-f58d-4978-9035-5c8b001a4b60",
+              "name": "completed_at",
+              "value": "={{ $('16 Restore Upload Audit Context').first().json.upload_completed_at }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "09661511-f81c-4a91-847b-4c6d3e9da59b",
+      "name": "19 Return Telegram File Ingestion Result",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        4240,
+        624
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Telegram File Ingestion — Fresh Overhaul\n\nAfter importing:\n1. Select Telegram credential on Nodes 01, 04A, 07A, 09A, 09B, 10 and 18.\n2. Select Postgres credential on Nodes 04B and 17.\n3. Node 12 → select Document Ingestion Fresh Overhaul.\n4. Run the SQL file first.\n5. Add upload permissions to boardroom.telegram_users.\n6. Supported formats:\n   PDF, DOCX, TXT, CSV, Markdown, JSON\n7. Default maximum size: 20 MB.\n8. Optional caption:\n   category:policies | title:Refund Policy | version:2",
+        "height": 470,
+        "width": 670
+      },
+      "id": "68de514d-d6d8-4b61-a000-d3c882260c6d",
+      "name": "IMPORTANT — Configure After Import",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "01 Telegram File Trigger": {
+      "main": [
+        [
+          {
+            "node": "02 Extract Telegram File Metadata",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "02 Extract Telegram File Metadata": {
+      "main": [
+        [
+          {
+            "node": "03 Has Telegram Document?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "03 Has Telegram Document?": {
+      "main": [
+        [
+          {
+            "node": "04B Lookup Telegram Upload Access",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "04A Send File Required Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "04B Lookup Telegram Upload Access": {
+      "main": [
+        [
+          {
+            "node": "05 Restore Upload Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "05 Restore Upload Context": {
+      "main": [
+        [
+          {
+            "node": "06 Upload Authorised?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "06 Upload Authorised?": {
+      "main": [
+        [
+          {
+            "node": "07B Validate Telegram File",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "07A Send Upload Access Denied",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "07B Validate Telegram File": {
+      "main": [
+        [
+          {
+            "node": "08 File Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "08 File Valid?": {
+      "main": [
+        [
+          {
+            "node": "09B Send Upload Processing Action",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "09A Send Invalid File Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "09B Send Upload Processing Action": {
+      "main": [
+        [
+          {
+            "node": "10 Download Telegram File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "10 Download Telegram File": {
+      "main": [
+        [
+          {
+            "node": "11 Prepare Document Ingestion Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "11 Prepare Document Ingestion Payload": {
+      "main": [
+        [
+          {
+            "node": "12 Call Document Ingestion",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "12 Call Document Ingestion": {
+      "main": [
+        [
+          {
+            "node": "13 Ingestion Successful?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "13 Ingestion Successful?": {
+      "main": [
+        [
+          {
+            "node": "14B Build Upload Success Result",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "14A Build Upload Failure Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "14B Build Upload Success Result": {
+      "main": [
+        [
+          {
+            "node": "15 Merge Upload Outcomes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "14A Build Upload Failure Result": {
+      "main": [
+        [
+          {
+            "node": "15 Merge Upload Outcomes",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "15 Merge Upload Outcomes": {
+      "main": [
+        [
+          {
+            "node": "16 Restore Upload Audit Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "16 Restore Upload Audit Context": {
+      "main": [
+        [
+          {
+            "node": "17 Record Telegram File Ingestion Audit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "17 Record Telegram File Ingestion Audit": {
+      "main": [
+        [
+          {
+            "node": "18 Send Telegram Upload Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "18 Send Telegram Upload Result": {
+      "main": [
+        [
+          {
+            "node": "19 Return Telegram File Ingestion Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "5c359a5b-af3e-4375-8f1c-b2fcdb09ce76",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "eff66c94d0ff0939f7e18d28ae839efbb431bd10e25f5dc561ade42030466155"
+  },
+  "nodeGroups": [],
+  "id": "ATi4jEkahu6vm19v",
+  "tags": []
+}

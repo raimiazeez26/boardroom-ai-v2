@@ -1,0 +1,1561 @@
+{
+  "name": "Boardroom AI v2 — Document Ingestion — Binary Preserved FIXED",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "drive_file_id"
+            },
+            {
+              "name": "document_name"
+            },
+            {
+              "name": "mime_type"
+            },
+            {
+              "name": "modified_time"
+            },
+            {
+              "name": "source_uri"
+            },
+            {
+              "name": "document_category"
+            },
+            {
+              "name": "access_level"
+            },
+            {
+              "name": "force_reindex",
+              "type": "boolean"
+            }
+          ]
+        }
+      },
+      "id": "b2c39216-895b-46a5-a560-c10c48bfd8ac",
+      "name": "01 Document Ingestion Input",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "language": "pythonNative",
+        "pythonCode": "data = _items[0][\"json\"]\n\ndef clean(value):\n    if value is None:\n        return \"\"\n    return str(value).strip()\n\ndef parse_bool(value):\n    if isinstance(value, bool):\n        return value\n    return clean(value).lower() in {\"true\", \"1\", \"yes\", \"y\", \"on\"}\n\nallowed = {\n    \"application/pdf\",\n    \"text/plain\",\n    \"text/markdown\",\n    \"text/csv\",\n    \"application/vnd.openxmlformats-officedocument.wordprocessingml.document\",\n    \"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet\",\n    \"application/vnd.google-apps.document\",\n    \"application/vnd.google-apps.spreadsheet\",\n}\n\nout = {\n    \"drive_file_id\": clean(data.get(\"drive_file_id\")),\n    \"document_name\": clean(data.get(\"document_name\")),\n    \"mime_type\": clean(data.get(\"mime_type\")).lower(),\n    \"modified_time\": clean(data.get(\"modified_time\")),\n    \"source_uri\": clean(data.get(\"source_uri\")),\n    \"document_category\": clean(data.get(\"document_category\")).lower() or \"general\",\n    \"access_level\": clean(data.get(\"access_level\")).lower() or \"internal\",\n    \"force_reindex\": parse_bool(data.get(\"force_reindex\")),\n    \"source_type\": \"google_drive\",\n}\n\nif not out[\"drive_file_id\"]:\n    raise ValueError(\"drive_file_id is required\")\nif not out[\"document_name\"]:\n    raise ValueError(\"document_name is required\")\nif out[\"mime_type\"] not in allowed:\n    raise ValueError(\"Unsupported mime_type: \" + out[\"mime_type\"])\nif not out[\"modified_time\"]:\n    raise ValueError(\"modified_time is required. Drive Sync must return Google Drive modifiedTime.\")\n\nout[\"checksum\"] = out[\"modified_time\"]\nout[\"validation_status\"] = \"valid\"\nreturn [{\"json\": out}]"
+      },
+      "id": "a9b63221-10de-414c-9400-d68914eb817a",
+      "name": "02 Validate and Normalise Input",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n document_id::text AS existing_document_id,\n document_name AS existing_document_name,\n version AS existing_version,\n checksum AS existing_checksum,\n status AS existing_status,\n ingested_at AS existing_ingested_at,\n updated_at AS existing_updated_at\nFROM knowledge.documents\nWHERE drive_file_id=$1\nLIMIT 1;",
+        "options": {
+          "queryReplacement": "={{ [$('02 Validate and Normalise Input').first().json.drive_file_id] }}"
+        }
+      },
+      "id": "c1523106-7b87-4604-b4df-e17c2e5ec9e0",
+      "name": "03 Check Existing Document",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        448,
+        480
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "postgres": {
+          "id": "53aRDZcENaiCtRwT",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1158abf4-65bd-4175-8168-9aed2aad75b8",
+              "name": "drive_file_id",
+              "value": "={{ $('02 Validate and Normalise Input').first().json.drive_file_id }}",
+              "type": "string"
+            },
+            {
+              "id": "343d189a-ef4d-4f73-a157-7f1bd62b393d",
+              "name": "document_name",
+              "value": "={{ $('02 Validate and Normalise Input').first().json.document_name }}",
+              "type": "string"
+            },
+            {
+              "id": "8638338b-a807-4d5e-a1c3-c7dfdfb2694c",
+              "name": "mime_type",
+              "value": "={{ $('02 Validate and Normalise Input').first().json.mime_type }}",
+              "type": "string"
+            },
+            {
+              "id": "3c9e632c-3025-40f1-ab8b-01dd23846099",
+              "name": "modified_time",
+              "value": "={{ $('02 Validate and Normalise Input').first().json.modified_time }}",
+              "type": "string"
+            },
+            {
+              "id": "c90682c9-3490-4fbb-9b05-daa533fa869a",
+              "name": "source_uri",
+              "value": "={{ $('02 Validate and Normalise Input').first().json.source_uri }}",
+              "type": "string"
+            },
+            {
+              "id": "800e7cb3-198c-45ac-ad30-3a1054fb118b",
+              "name": "document_category",
+              "value": "={{ $('02 Validate and Normalise Input').first().json.document_category }}",
+              "type": "string"
+            },
+            {
+              "id": "9266c7f7-19c1-448a-a303-d85f85c66095",
+              "name": "access_level",
+              "value": "={{ $('02 Validate and Normalise Input').first().json.access_level }}",
+              "type": "string"
+            },
+            {
+              "id": "a3d9a7b6-22f4-4ad1-b3e7-eac57a734ba4",
+              "name": "checksum",
+              "value": "={{ $('02 Validate and Normalise Input').first().json.checksum }}",
+              "type": "string"
+            },
+            {
+              "id": "892d1987-c9ff-48dd-ae37-68add64f5a05",
+              "name": "force_reindex",
+              "value": "={{ $('02 Validate and Normalise Input').first().json.force_reindex }}",
+              "type": "boolean"
+            },
+            {
+              "id": "7737bb9e-371f-4609-aede-93ed14b8d7d0",
+              "name": "existing_document_id",
+              "value": "={{ $json.existing_document_id || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "7fd99e1b-83d4-48b6-84bb-b1e4000f2f5c",
+              "name": "existing_document_name",
+              "value": "={{ $json.existing_document_name || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "68efaf36-d981-4508-a478-5374316fafb2",
+              "name": "existing_version",
+              "value": "={{ $json.existing_version || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "a62af649-90b4-4904-b168-4bbe6c695478",
+              "name": "existing_checksum",
+              "value": "={{ $json.existing_checksum || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "3650e1ca-9deb-4cbd-9484-b969b94eec5b",
+              "name": "existing_status",
+              "value": "={{ $json.existing_status || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "9799df5f-bb16-41d0-8107-1564b66f95d2",
+              "name": "existing_ingested_at",
+              "value": "={{ $json.existing_ingested_at || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "dae9631a-93cf-4298-9b37-d99fdeda7153",
+              "name": "existing_updated_at",
+              "value": "={{ $json.existing_updated_at || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "f9c3d307-1408-49db-bb70-78fd9513739f",
+              "name": "document_exists",
+              "value": "={{ Boolean($json.existing_document_id) }}",
+              "type": "boolean"
+            },
+            {
+              "id": "1f5d82f2-81c7-4159-bc77-8ed1b0a74a6b",
+              "name": "ingestion_started_at",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "f3785f8d-bb5a-4b7c-945a-c764d4101589",
+      "name": "04 Restore Canonical Context",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        672,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "language": "pythonNative",
+        "pythonCode": "data = _items[0][\"json\"]\n\ndef clean(value):\n    if value is None:\n        return \"\"\n    return str(value).strip()\n\nexisting_document_id = clean(data.get(\"existing_document_id\"))\nexisting_status = clean(data.get(\"existing_status\")).lower()\nexisting_checksum = clean(data.get(\"existing_checksum\"))\ncurrent_checksum = clean(data.get(\"checksum\"))\nforce_reindex = bool(data.get(\"force_reindex\", False))\n\ndocument_exists = bool(existing_document_id)\n\ncompleted_statuses = {\n    \"indexed\",\n    \"active\",\n    \"completed\",\n    \"ready\"\n}\n\nif not document_exists:\n    action = \"create\"\n    reason = \"new_document\"\n    should_ingest = True\n\nelif force_reindex:\n    action = \"update\"\n    reason = \"force_reindex_requested\"\n    should_ingest = True\n\nelif existing_status not in completed_statuses:\n    action = \"update\"\n    reason = f\"incomplete_registry_status_{existing_status or 'missing'}\"\n    should_ingest = True\n\nelif current_checksum != existing_checksum:\n    action = \"update\"\n    reason = \"source_modified\"\n    should_ingest = True\n\nelse:\n    action = \"skip\"\n    reason = \"document_already_indexed\"\n    should_ingest = False\n\nreturn [{\n    \"json\": {\n        **data,\n        \"document_exists\": document_exists,\n        \"ingestion_action\": action,\n        \"ingestion_reason\": reason,\n        \"should_ingest\": should_ingest\n    }\n}]"
+      },
+      "id": "a924a5ef-7d8f-4ae7-979f-d744f4f4d702",
+      "name": "05 Determine Ingestion Action",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "8b2d59cd-1863-4f30-a31c-981e3f16ce12",
+              "leftValue": "={{ $json.should_ingest }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "7b2a32e3-8329-4f66-af6a-28c76ab37ffe",
+      "name": "06 Should Ingest?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1104,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "language": "pythonNative",
+        "pythonCode": "d=_items[0][\"json\"]\ndoc_id=str(d.get(\"existing_document_id\") or \"\").strip()\nif not doc_id:\n    raise ValueError(\"Skip branch reached without existing_document_id\")\nreturn [{\"json\": {\n \"success\": True, \"status\": \"skipped\", \"reason\": d.get(\"ingestion_reason\"),\n \"drive_file_id\": d.get(\"drive_file_id\"), \"document_name\": d.get(\"document_name\") or d.get(\"existing_document_name\"),\n \"document_id\": doc_id, \"source_type\": \"google_drive\", \"ingestion_action\": \"skip\",\n \"version\": d.get(\"existing_version\"), \"registry_status\": d.get(\"existing_status\"),\n \"indexed_at\": d.get(\"existing_ingested_at\") or d.get(\"existing_updated_at\")\n}}]"
+      },
+      "id": "526f23e5-5472-4438-bc0c-e07a6a557520",
+      "name": "07A Return Skipped",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1344,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "4b4e4b63-acc1-46b3-a776-3cad80f9b2ad",
+                    "leftValue": "={{ $json.mime_type }}",
+                    "rightValue": "application/vnd.google-apps.document",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "google_doc"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "700ac564-55c9-49fb-b2bb-edaf6304119a",
+                    "leftValue": "={{ $json.mime_type }}",
+                    "rightValue": "application/vnd.google-apps.spreadsheet",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "google_sheet"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      },
+      "id": "71d5b566-3eec-464b-8b0a-eda9837eb7b5",
+      "name": "07 Route File Type",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        1344,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "={{ $json.drive_file_id }}",
+          "mode": "id"
+        },
+        "options": {
+          "googleFileConversion": {}
+        }
+      },
+      "id": "c692e756-3e96-4cf9-b98b-41b7f06894dc",
+      "name": "08A Download Google Doc as Text",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        1584,
+        464
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "Qslg81ywJJzE3mpq",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "={{ $json.drive_file_id }}",
+          "mode": "id"
+        },
+        "options": {
+          "googleFileConversion": {}
+        }
+      },
+      "id": "ef68b259-daf8-40eb-a717-b2bf7cceaa1c",
+      "name": "08B Download Google Sheet as XLSX",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        1584,
+        624
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "Qslg81ywJJzE3mpq",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "={{ $('06 Should Ingest?').item.json.drive_file_id }}",
+          "mode": "id"
+        },
+        "options": {}
+      },
+      "id": "e1dc6d92-2dc8-4a2e-a85e-d1a3fa161467",
+      "name": "08C Download Standard File",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        1584,
+        784
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "Qslg81ywJJzE3mpq",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "numberInputs": 3
+      },
+      "id": "e7fa2873-4e0a-4e39-b1ad-6ec28f0244fc",
+      "name": "09 Merge Download Branches",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1888,
+        240
+      ],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "5bdc3fd0-af3f-476e-aa58-fb42d3dbc9d4",
+              "name": "drive_file_id",
+              "value": "={{ $('05 Determine Ingestion Action').first().json.drive_file_id }}",
+              "type": "string"
+            },
+            {
+              "id": "95460e47-112f-45cb-896d-35ce58118ab7",
+              "name": "document_name",
+              "value": "={{ $('05 Determine Ingestion Action').first().json.document_name }}",
+              "type": "string"
+            },
+            {
+              "id": "2b5ba185-5880-4a16-a036-4e32bbfb5c1d",
+              "name": "source_uri",
+              "value": "={{ $('05 Determine Ingestion Action').first().json.source_uri }}",
+              "type": "string"
+            },
+            {
+              "id": "33bc9d4a-847b-4739-8504-f6456c820110",
+              "name": "document_category",
+              "value": "={{ $('05 Determine Ingestion Action').first().json.document_category }}",
+              "type": "string"
+            },
+            {
+              "id": "eecc2dff-bef4-4a10-8200-3b969767d7eb",
+              "name": "access_level",
+              "value": "={{ $('05 Determine Ingestion Action').first().json.access_level }}",
+              "type": "string"
+            },
+            {
+              "id": "d3d59dcd-73a3-4cca-9c78-ab8c30c8911e",
+              "name": "checksum",
+              "value": "={{ $('05 Determine Ingestion Action').first().json.checksum }}",
+              "type": "string"
+            },
+            {
+              "id": "2da66271-6c5c-47f8-abdf-5ec3ab85f2c4",
+              "name": "ingestion_action",
+              "value": "={{ $('05 Determine Ingestion Action').first().json.ingestion_action }}",
+              "type": "string"
+            },
+            {
+              "id": "3287fb60-e61a-4dac-a853-2aa1d59f6c28",
+              "name": "ingestion_reason",
+              "value": "={{ $('05 Determine Ingestion Action').first().json.ingestion_reason }}",
+              "type": "string"
+            },
+            {
+              "id": "3e8d68bd-517c-434b-9fe5-5316b152d409",
+              "name": "ingestion_started_at",
+              "value": "={{ $('05 Determine Ingestion Action').first().json.ingestion_started_at }}",
+              "type": "string"
+            },
+            {
+              "id": "4cdcc748-436f-4ed7-82a8-2bdd4f7e960a",
+              "name": "original_mime_type",
+              "value": "={{ $('05 Determine Ingestion Action').first().json.mime_type }}",
+              "type": "string"
+            },
+            {
+              "id": "e52f8fea-700e-48ad-bf1d-095a5b204adc",
+              "name": "processing_mime_type",
+              "value": "={{ $('05 Determine Ingestion Action').first().json.mime_type === 'application/vnd.google-apps.document' ? 'text/plain' : ($('05 Determine Ingestion Action').first().json.mime_type === 'application/vnd.google-apps.spreadsheet' ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' : $('05 Determine Ingestion Action').first().json.mime_type) }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "0b5aeec7-6d01-483b-9318-5a9b0b5f16f0",
+      "name": "10 Restore Download Context",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2048,
+        608
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO knowledge.documents (drive_file_id,document_name,source_type,source_uri,mime_type,document_category,access_level,checksum,status,version,updated_at)\nVALUES ($1,$2,'google_drive',$3,$4,$5,$6,$7,'draft','1',NOW())\nON CONFLICT (drive_file_id) DO UPDATE SET\n document_name=EXCLUDED.document_name, source_uri=EXCLUDED.source_uri, mime_type=EXCLUDED.mime_type,\n document_category=EXCLUDED.document_category, access_level=EXCLUDED.access_level, checksum=EXCLUDED.checksum, status='draft',\n version=((COALESCE(NULLIF(knowledge.documents.version,''),'0')::INTEGER+1)::TEXT), updated_at=NOW()\nRETURNING document_id::text AS document_id,drive_file_id,document_name,source_type,source_uri,mime_type,document_category,access_level,checksum,status,version,ingested_at,updated_at;",
+        "options": {
+          "queryReplacement": "={{ [String($('05 Determine Ingestion Action').first().json.drive_file_id),String($('05 Determine Ingestion Action').first().json.document_name),String($('05 Determine Ingestion Action').first().json.source_uri || ''),String($('05 Determine Ingestion Action').first().json.mime_type),String($('05 Determine Ingestion Action').first().json.document_category || 'general'),String($('05 Determine Ingestion Action').first().json.access_level || 'internal'),String($('05 Determine Ingestion Action').first().json.checksum)] }}"
+        }
+      },
+      "id": "b81b4221-e47a-48cf-9c34-3dabd588dbc0",
+      "name": "11 Upsert Document Registry",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        2272,
+        608
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "53aRDZcENaiCtRwT",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a7b6ec67-2c9b-4df4-993a-705e94ae7cc9",
+              "name": "document_id",
+              "value": "={{ $('11 Upsert Document Registry').first().json.document_id }}",
+              "type": "string"
+            },
+            {
+              "id": "81489d64-f14a-469e-a61f-cd375ff97494",
+              "name": "drive_file_id",
+              "value": "={{ $('11 Upsert Document Registry').first().json.drive_file_id }}",
+              "type": "string"
+            },
+            {
+              "id": "118bf5d5-b5f4-463b-9593-2988acdc828f",
+              "name": "document_name",
+              "value": "={{ $('11 Upsert Document Registry').first().json.document_name }}",
+              "type": "string"
+            },
+            {
+              "id": "c59ebfa6-5f35-4acd-b73b-5e6a8409fa5c",
+              "name": "source_uri",
+              "value": "={{ $('11 Upsert Document Registry').first().json.source_uri }}",
+              "type": "string"
+            },
+            {
+              "id": "eb484913-ff26-412f-9af4-e89cf91ed5be",
+              "name": "document_category",
+              "value": "={{ $('11 Upsert Document Registry').first().json.document_category }}",
+              "type": "string"
+            },
+            {
+              "id": "3a32207f-db7e-4cd4-af12-08ab4ca83e86",
+              "name": "access_level",
+              "value": "={{ $('11 Upsert Document Registry').first().json.access_level }}",
+              "type": "string"
+            },
+            {
+              "id": "a2a8b35f-a7a2-4906-9a95-3626b8a8ddd6",
+              "name": "checksum",
+              "value": "={{ $('11 Upsert Document Registry').first().json.checksum }}",
+              "type": "string"
+            },
+            {
+              "id": "57c8440f-16b4-4181-bfa4-6712fb5f89a5",
+              "name": "status",
+              "value": "={{ $('11 Upsert Document Registry').first().json.status }}",
+              "type": "string"
+            },
+            {
+              "id": "0544663f-0e6b-4084-8af7-bed1a80b6201",
+              "name": "version",
+              "value": "={{ $('11 Upsert Document Registry').first().json.version }}",
+              "type": "string"
+            },
+            {
+              "id": "eca5534c-bab5-4f24-88f9-34718efe0215",
+              "name": "original_mime_type",
+              "value": "={{ $('10 Restore Download Context').first().json.original_mime_type }}",
+              "type": "string"
+            },
+            {
+              "id": "b038b7aa-5e4c-47fb-b5aa-2d3a1a7189d0",
+              "name": "processing_mime_type",
+              "value": "={{ $('10 Restore Download Context').first().json.processing_mime_type }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "cedcc685-1ff5-414b-9426-3e3580aaa265",
+      "name": "12 Restore Registry and Binary",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2480,
+        608
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "DELETE FROM public.vector_documents WHERE COALESCE(metadata->>'document_id',metadata#>>'{metadata,document_id}')=$1;",
+        "options": {
+          "queryReplacement": "={{ [String($('11 Upsert Document Registry').first().json.document_id)] }}"
+        }
+      },
+      "id": "75ffc794-c136-42a0-b460-d6b0b5781832",
+      "name": "13 Delete Previous Vectors",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        2704,
+        608
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "postgres": {
+          "id": "53aRDZcENaiCtRwT",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "95b30389-23f6-461c-8705-badfdeac565a",
+              "name": "document_id",
+              "value": "={{ $('11 Upsert Document Registry').first().json.document_id }}",
+              "type": "string"
+            },
+            {
+              "id": "07032450-45a9-46f3-b93d-8135a7627d21",
+              "name": "drive_file_id",
+              "value": "={{ $('11 Upsert Document Registry').first().json.drive_file_id }}",
+              "type": "string"
+            },
+            {
+              "id": "fb727387-e9e5-4ea0-87f7-cc703e47ef28",
+              "name": "document_name",
+              "value": "={{ $('11 Upsert Document Registry').first().json.document_name }}",
+              "type": "string"
+            },
+            {
+              "id": "ec896150-9692-4861-ad99-28c573e3d687",
+              "name": "source_uri",
+              "value": "={{ $('11 Upsert Document Registry').first().json.source_uri || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "556ff160-46ea-4c0b-b3ce-35455e64fe59",
+              "name": "document_category",
+              "value": "={{ $('11 Upsert Document Registry').first().json.document_category || 'general' }}",
+              "type": "string"
+            },
+            {
+              "id": "ebe22010-7fb2-4dcc-a156-66821a30d9db",
+              "name": "access_level",
+              "value": "={{ $('11 Upsert Document Registry').first().json.access_level || 'internal' }}",
+              "type": "string"
+            },
+            {
+              "id": "2b025f46-14ee-4f0c-939b-ba90cfb358db",
+              "name": "checksum",
+              "value": "={{ $('11 Upsert Document Registry').first().json.checksum || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "4e189cce-5c86-4d66-b540-018779a23b76",
+              "name": "version",
+              "value": "={{ String($('11 Upsert Document Registry').first().json.version) }}",
+              "type": "string"
+            },
+            {
+              "id": "5cd2cdac-1f65-4dc2-a5c8-e299bebc7403",
+              "name": "original_mime_type",
+              "value": "={{ $('05 Determine Ingestion Action').first().json.mime_type }}",
+              "type": "string"
+            },
+            {
+              "id": "2d7e9e29-daa7-4872-a9aa-5f5846875b29",
+              "name": "processing_mime_type",
+              "value": "={{ $('05 Determine Ingestion Action').first().json.mime_type === 'application/vnd.google-apps.document' ? 'text/plain' : ($('05 Determine Ingestion Action').first().json.mime_type === 'application/vnd.google-apps.spreadsheet' ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' : $('05 Determine Ingestion Action').first().json.mime_type) }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "3df9f034-eee2-4e57-af33-eedae2ae64fd",
+      "name": "14 Restore Binary for Vector Insert",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2256,
+        272
+      ],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "mode": "insert",
+        "tableName": "vector_documents",
+        "options": {}
+      },
+      "id": "3bf56de8-e866-4ac6-bd34-29ed9e005c15",
+      "name": "15 Insert Document Vectors",
+      "type": "@n8n/n8n-nodes-langchain.vectorStorePGVector",
+      "typeVersion": 1.3,
+      "position": [
+        3152,
+        512
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "53aRDZcENaiCtRwT",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "id": "9019fdaf-5981-4aae-8225-4f2e34d4fddb",
+      "name": "15A Gemini Embeddings",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        3072,
+        784
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "o78hvoINWXHD8mps",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "dataType": "binary",
+        "options": {
+          "metadata": {
+            "metadataValues": [
+              {
+                "name": "document_id",
+                "value": "={{ String($('11 Upsert Document Registry').first().json.document_id) }}"
+              },
+              {
+                "name": "drive_file_id",
+                "value": "={{ $('11 Upsert Document Registry').first().json.drive_file_id }}"
+              },
+              {
+                "name": "document_name",
+                "value": "={{ $('11 Upsert Document Registry').first().json.document_name }}"
+              },
+              {
+                "name": "source_type",
+                "value": "google_drive"
+              },
+              {
+                "name": "source_uri",
+                "value": "={{ $('11 Upsert Document Registry').first().json.source_uri || '' }}"
+              },
+              {
+                "name": "original_mime_type",
+                "value": "={{ $json.original_mime_type }}"
+              },
+              {
+                "name": "processing_mime_type",
+                "value": "={{ $json.processing_mime_type }}"
+              },
+              {
+                "name": "document_category",
+                "value": "={{ $('11 Upsert Document Registry').first().json.document_category }}"
+              },
+              {
+                "name": "access_level",
+                "value": "={{ $('11 Upsert Document Registry').first().json.access_level }}"
+              },
+              {
+                "name": "document_version",
+                "value": "={{ String($('11 Upsert Document Registry').first().json.version) }}"
+              },
+              {
+                "name": "checksum",
+                "value": "={{ $('11 Upsert Document Registry').first().json.checksum || '' }}"
+              }
+            ]
+          }
+        }
+      },
+      "id": "7274f46f-0e25-4ed7-b5b1-16074a21d0bf",
+      "name": "15B Default Data Loader",
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1.1,
+      "position": [
+        3248,
+        784
+      ]
+    },
+    {
+      "parameters": {
+        "chunkSize": 1200,
+        "chunkOverlap": 200,
+        "options": {}
+      },
+      "id": "aac3b024-3114-4af9-aa93-7a2b3c8d3223",
+      "name": "15C Recursive Text Splitter",
+      "type": "@n8n/n8n-nodes-langchain.textSplitterRecursiveCharacterTextSplitter",
+      "typeVersion": 1,
+      "position": [
+        3360,
+        992
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "a02294df-811d-424e-97ea-0b2172eb4995",
+      "name": "16 Wait for Vector Commit",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        3152,
+        320
+      ],
+      "webhookId": "73d7da72-863c-489c-9643-2260bd0113e1"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT COUNT(*)::INTEGER AS vector_count,MIN(vector_dims(embedding)) AS minimum_dimensions,MAX(vector_dims(embedding)) AS maximum_dimensions,MIN(COALESCE(metadata->>'document_name',metadata#>>'{metadata,document_name}')) AS document_name,MIN(COALESCE(metadata->>'document_id',metadata#>>'{metadata,document_id}')) AS document_id FROM public.vector_documents WHERE COALESCE(metadata->>'document_id',metadata#>>'{metadata,document_id}')=$1;",
+        "options": {
+          "queryReplacement": "={{ [String($('11 Upsert Document Registry').first().json.document_id)] }}"
+        }
+      },
+      "id": "aca45422-b23a-48c7-a0cf-3daacc42d3e9",
+      "name": "17 Verify Vector Insertion",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        3360,
+        320
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "53aRDZcENaiCtRwT",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "2a094d15-76d5-4420-84ec-bf4dc9d77c52",
+              "leftValue": "={{ Number($json.vector_count||0) }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            },
+            {
+              "id": "af144c72-c9ac-47b8-8777-8e98e14776aa",
+              "leftValue": "={{ Number($json.minimum_dimensions||0) }}",
+              "rightValue": 3072,
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "052bf2e8-6cff-4fce-9671-66b4bd5171ef",
+              "leftValue": "={{ Number($json.maximum_dimensions||0) }}",
+              "rightValue": 3072,
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "39323031-4f49-414c-82f3-b280fcb2111b",
+      "name": "18 Vectors Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3584,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE knowledge.documents SET status='active',ingested_at=NOW(),updated_at=NOW() WHERE document_id=$1::uuid RETURNING document_id::text AS document_id,drive_file_id,document_name,source_type,source_uri,mime_type,document_category,access_level,checksum,status,version,ingested_at,updated_at;",
+        "options": {
+          "queryReplacement": "={{ [String($('11 Upsert Document Registry').first().json.document_id)] }}"
+        }
+      },
+      "id": "c7c3d70a-8b1e-4dc3-b19b-ad7643f7aba8",
+      "name": "19A Mark Document Active",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        3808,
+        224
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "53aRDZcENaiCtRwT",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE knowledge.documents SET status='draft',updated_at=NOW() WHERE document_id=$1::uuid RETURNING document_id::text AS document_id,drive_file_id,document_name,status,version,updated_at;",
+        "options": {
+          "queryReplacement": "={{ [String($('11 Upsert Document Registry').first().json.document_id)] }}"
+        }
+      },
+      "id": "c25d5fbd-d8af-4b13-82c6-38945e02241c",
+      "name": "19B Keep Document Draft",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        3808,
+        448
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "53aRDZcENaiCtRwT",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1c9c0e7a-558b-4c5a-889a-8d569932f249",
+              "name": "success",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "6a2c93b7-4af4-47ed-b3de-7d3f64b13691",
+              "name": "status",
+              "value": "indexed",
+              "type": "string"
+            },
+            {
+              "id": "59d25ce1-f1db-4d7a-af5f-883576483978",
+              "name": "reason",
+              "value": "={{ $('05 Determine Ingestion Action').first().json.ingestion_reason }}",
+              "type": "string"
+            },
+            {
+              "id": "4c9b85d3-406f-4c8c-a1b5-22bfc2e5aec7",
+              "name": "ingestion_action",
+              "value": "={{ $('05 Determine Ingestion Action').first().json.ingestion_action }}",
+              "type": "string"
+            },
+            {
+              "id": "790f96f6-835c-40e8-a414-124fe22f1a0e",
+              "name": "source_type",
+              "value": "google_drive",
+              "type": "string"
+            },
+            {
+              "id": "167df314-2db3-4d16-b930-8fd27df1db21",
+              "name": "document_id",
+              "value": "={{ $json.document_id }}",
+              "type": "string"
+            },
+            {
+              "id": "1dcbcf2a-b4de-4834-a275-1b8390586f35",
+              "name": "drive_file_id",
+              "value": "={{ $json.drive_file_id }}",
+              "type": "string"
+            },
+            {
+              "id": "21a423ac-dcc8-46c9-8768-75790b22ea77",
+              "name": "document_name",
+              "value": "={{ $json.document_name }}",
+              "type": "string"
+            },
+            {
+              "id": "24130057-40ae-41b0-ae9e-049c356bc417",
+              "name": "document_category",
+              "value": "={{ $json.document_category }}",
+              "type": "string"
+            },
+            {
+              "id": "2038e8ff-e073-499f-9e03-f1eff4e0bbc7",
+              "name": "access_level",
+              "value": "={{ $json.access_level }}",
+              "type": "string"
+            },
+            {
+              "id": "e48984c5-3803-4b3d-ae52-e2393c85ecc6",
+              "name": "version",
+              "value": "={{ $json.version }}",
+              "type": "string"
+            },
+            {
+              "id": "9cf46558-78d1-4588-9293-d8b4a06e0675",
+              "name": "checksum",
+              "value": "={{ $json.checksum }}",
+              "type": "string"
+            },
+            {
+              "id": "4b4f2209-cc6a-463e-98c4-092e86132c7c",
+              "name": "vector_count",
+              "value": "={{ $('17 Verify Vector Insertion').first().json.vector_count }}",
+              "type": "number"
+            },
+            {
+              "id": "187184d6-2a8e-420e-808e-e5cea48ae709",
+              "name": "embedding_dimensions",
+              "value": "={{ $('17 Verify Vector Insertion').first().json.maximum_dimensions }}",
+              "type": "number"
+            },
+            {
+              "id": "8a475915-5988-462f-bae2-d5eac9d6b593",
+              "name": "indexed_at",
+              "value": "={{ $json.updated_at }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "7637e2a3-0e8c-48d6-9837-e96bd11f658a",
+      "name": "20A Return Indexed",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        4048,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "dad770e8-8015-4997-8ab7-e874d64ffadd",
+              "name": "success",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "fc3dbde6-6235-443e-ba0c-60611488615c",
+              "name": "status",
+              "value": "failed",
+              "type": "string"
+            },
+            {
+              "id": "fd7dd447-9015-4ca3-a06c-3caec3bb6c91",
+              "name": "reason",
+              "value": "vector_insertion_verification_failed",
+              "type": "string"
+            },
+            {
+              "id": "f01ba02f-3abd-49e8-b579-1e28e4448467",
+              "name": "source_type",
+              "value": "google_drive",
+              "type": "string"
+            },
+            {
+              "id": "143dca7c-04b0-4016-9d3d-f5fa7d832c90",
+              "name": "ingestion_action",
+              "value": "={{ $('05 Determine Ingestion Action').first().json.ingestion_action }}",
+              "type": "string"
+            },
+            {
+              "id": "5d500291-3c23-4920-864a-f15351474f4e",
+              "name": "document_id",
+              "value": "={{ $json.document_id }}",
+              "type": "string"
+            },
+            {
+              "id": "0cdd53e4-6c55-457e-9a5d-70cd18edb316",
+              "name": "drive_file_id",
+              "value": "={{ $json.drive_file_id }}",
+              "type": "string"
+            },
+            {
+              "id": "446692b8-1099-4e21-ad6d-28a2899931c5",
+              "name": "document_name",
+              "value": "={{ $json.document_name }}",
+              "type": "string"
+            },
+            {
+              "id": "18faee33-0ef0-40ed-af9a-229466dbc564",
+              "name": "registry_status",
+              "value": "={{ $json.status }}",
+              "type": "string"
+            },
+            {
+              "id": "41391bbc-cfcc-4fed-a404-cdaf77a665ba",
+              "name": "version",
+              "value": "={{ $json.version }}",
+              "type": "string"
+            },
+            {
+              "id": "65bd3389-e103-44d9-b318-83141589860c",
+              "name": "vector_count",
+              "value": "={{ Number($('17 Verify Vector Insertion').first().json.vector_count||0) }}",
+              "type": "number"
+            },
+            {
+              "id": "308a4332-1540-42ce-b0db-34edb2f2900a",
+              "name": "expected_dimensions",
+              "value": 3072,
+              "type": "number"
+            },
+            {
+              "id": "e15fa465-9f2b-4dcd-8173-feda06a5c03c",
+              "name": "minimum_dimensions",
+              "value": "={{ Number($('17 Verify Vector Insertion').first().json.minimum_dimensions||0) }}",
+              "type": "number"
+            },
+            {
+              "id": "7f63fe73-b5c3-4d4b-bd75-449c113dd5a2",
+              "name": "maximum_dimensions",
+              "value": "={{ Number($('17 Verify Vector Insertion').first().json.maximum_dimensions||0) }}",
+              "type": "number"
+            },
+            {
+              "id": "64393514-23fe-4573-8d0c-b636fc19c94a",
+              "name": "completed_at",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "84aa314d-609e-4909-a0a2-42c7211f3d25",
+      "name": "20B Return Failed",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        4048,
+        448
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## After import\nSelect credentials on all Google Drive, Postgres, Gemini, and PGVector nodes.\n\nOpen both Google-native download nodes and confirm their export formats.\n\nThe workflow intentionally rejects blank modified_time values.",
+        "height": 282,
+        "width": 480
+      },
+      "id": "fbf5412c-5cbd-4039-837b-230d34d60c4e",
+      "name": "IMPORTANT — Configure Credentials",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "language": "pythonNative",
+        "pythonCode": "item = _items[0]\n\nbinary_data = item.get(\"binary\", {})\nbinary_properties = list(binary_data.keys())\n\nif not binary_data:\n    raise ValueError(\n        \"No binary data exists immediately before vector insertion.\"\n    )\n\nif \"data\" not in binary_data:\n    raise ValueError(\n        \"Expected binary property 'data'. \"\n        f\"Available binary properties: {binary_properties}\"\n    )\n\nreturn _items"
+      },
+      "id": "39ce01e5-b89b-4d9c-a58f-35916c12014c",
+      "name": "14A Assert Binary Data",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2960,
+        608
+      ]
+    },
+    {
+      "parameters": {
+        "language": "pythonNative",
+        "pythonCode": "output_items = []\n\nfor item in _items:\n    data = item.get(\"json\", {})\n    binary_data = item.get(\"binary\", {})\n\n    if not binary_data:\n        raise ValueError(\n            \"No binary data received from the Google Drive download node. \"\n            f\"JSON received: {data}\"\n        )\n\n    available_binary = list(binary_data.keys())\n\n    if \"data\" not in binary_data:\n        if len(available_binary) == 1:\n            old_property = available_binary[0]\n            binary_data[\"data\"] = binary_data.pop(old_property)\n        else:\n            raise ValueError(\n                \"Binary property 'data' is missing and could not be renamed. \"\n                f\"Available binary properties: {available_binary}\"\n            )\n\n    output_items.append({\n        \"json\": data,\n        \"binary\": binary_data\n    })\n\nreturn output_items"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2768,
+        448
+      ],
+      "id": "f6e3fa96-b654-4bf3-80eb-ea8d50b9847f",
+      "name": "14 Restore Binary for Vector Insert1"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "ALTER TABLE public.vector_documents\nRENAME COLUMN content TO text;",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        3312,
+        112
+      ],
+      "id": "7b26a1e5-0f25-4bbe-831d-8d640f043b4b",
+      "name": "Execute a SQL query",
+      "credentials": {
+        "postgres": {
+          "id": "53aRDZcENaiCtRwT",
+          "name": "Postgres account"
+        }
+      },
+      "disabled": true
+    }
+  ],
+  "pinData": {
+    "01 Document Ingestion Input": [
+      {
+        "json": {
+          "drive_file_id": "1lsbYCLPMjrX7995oWQPl_5nkVL7341Gf",
+          "document_name": "RAI_Remote_Work_and_Hybrid_Policy.md",
+          "mime_type": "text/markdown",
+          "modified_time": "2026-08-04T11:17:51.000Z",
+          "source_uri": "https://drive.google.com/file/d/1lsbYCLPMjrX7995oWQPl_5nkVL7341Gf/view?usp=drivesdk",
+          "document_category": "policies",
+          "access_level": "internal",
+          "force_reindex": false
+        }
+      }
+    ]
+  },
+  "connections": {
+    "01 Document Ingestion Input": {
+      "main": [
+        [
+          {
+            "node": "02 Validate and Normalise Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "02 Validate and Normalise Input": {
+      "main": [
+        [
+          {
+            "node": "03 Check Existing Document",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "03 Check Existing Document": {
+      "main": [
+        [
+          {
+            "node": "04 Restore Canonical Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "04 Restore Canonical Context": {
+      "main": [
+        [
+          {
+            "node": "05 Determine Ingestion Action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "05 Determine Ingestion Action": {
+      "main": [
+        [
+          {
+            "node": "06 Should Ingest?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "06 Should Ingest?": {
+      "main": [
+        [
+          {
+            "node": "11 Upsert Document Registry",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "07A Return Skipped",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "07 Route File Type": {
+      "main": [
+        [
+          {
+            "node": "08A Download Google Doc as Text",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "08B Download Google Sheet as XLSX",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "08C Download Standard File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "08A Download Google Doc as Text": {
+      "main": [
+        [
+          {
+            "node": "14 Restore Binary for Vector Insert1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "08B Download Google Sheet as XLSX": {
+      "main": [
+        [
+          {
+            "node": "14 Restore Binary for Vector Insert1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "08C Download Standard File": {
+      "main": [
+        [
+          {
+            "node": "14 Restore Binary for Vector Insert1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "09 Merge Download Branches": {
+      "main": [
+        []
+      ]
+    },
+    "11 Upsert Document Registry": {
+      "main": [
+        [
+          {
+            "node": "13 Delete Previous Vectors",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "13 Delete Previous Vectors": {
+      "main": [
+        [
+          {
+            "node": "07 Route File Type",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "14 Restore Binary for Vector Insert": {
+      "main": [
+        []
+      ]
+    },
+    "16 Wait for Vector Commit": {
+      "main": [
+        [
+          {
+            "node": "17 Verify Vector Insertion",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "17 Verify Vector Insertion": {
+      "main": [
+        [
+          {
+            "node": "18 Vectors Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "18 Vectors Valid?": {
+      "main": [
+        [
+          {
+            "node": "19A Mark Document Active",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "19B Keep Document Draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "19A Mark Document Active": {
+      "main": [
+        [
+          {
+            "node": "20A Return Indexed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "19B Keep Document Draft": {
+      "main": [
+        [
+          {
+            "node": "20B Return Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "15A Gemini Embeddings": {
+      "ai_embedding": [
+        [
+          {
+            "node": "15 Insert Document Vectors",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "15B Default Data Loader": {
+      "ai_document": [
+        [
+          {
+            "node": "15 Insert Document Vectors",
+            "type": "ai_document",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "15 Insert Document Vectors": {
+      "main": [
+        [
+          {
+            "node": "16 Wait for Vector Commit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "14A Assert Binary Data": {
+      "main": [
+        [
+          {
+            "node": "15 Insert Document Vectors",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "14 Restore Binary for Vector Insert1": {
+      "main": [
+        [
+          {
+            "node": "14A Assert Binary Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "9d599dc8-e19e-4e75-a18a-9eecdec2ca20",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "eff66c94d0ff0939f7e18d28ae839efbb431bd10e25f5dc561ade42030466155"
+  },
+  "nodeGroups": [],
+  "id": "DNhcvky9Eyy1xRla",
+  "tags": []
+}

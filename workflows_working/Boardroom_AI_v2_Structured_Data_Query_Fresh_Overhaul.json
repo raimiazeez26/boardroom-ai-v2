@@ -1,0 +1,993 @@
+{
+  "name": "Boardroom AI v2 \u2014 Structured Data Query \u2014 Fresh Overhaul",
+  "nodes": [
+    {
+      "id": "21b2d1c0-4f5e-45b1-bb03-4438e72000a2",
+      "name": "01 Structured Query Input",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -1700,
+        0
+      ],
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "query_name"
+            },
+            {
+              "name": "start_date"
+            },
+            {
+              "name": "end_date"
+            },
+            {
+              "name": "region"
+            },
+            {
+              "name": "product_id"
+            },
+            {
+              "name": "department"
+            },
+            {
+              "name": "limit"
+            },
+            {
+              "name": "conversation_id"
+            },
+            {
+              "name": "request_id"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "7b1b4665-1838-465d-9ce6-6bddcacde67f",
+      "name": "02 Validate Query Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1480,
+        0
+      ],
+      "parameters": {
+        "language": "python",
+        "pythonCode": "data = _items[0][\"json\"]\n\ndef clean(value):\n    if value is None:\n        return \"\"\n    return str(value).strip()\n\nallowed_queries = {\n    \"revenue_summary\",\n    \"revenue_by_period\",\n    \"revenue_by_region\",\n    \"revenue_by_product\",\n    \"expenses_by_department\",\n    \"low_stock_products\",\n    \"open_support_tickets\",\n    \"top_customers\"\n}\n\nquery_name = clean(data.get(\"query_name\")).lower()\nstart_date = clean(data.get(\"start_date\"))\nend_date = clean(data.get(\"end_date\"))\nregion = clean(data.get(\"region\"))\nproduct_id = clean(data.get(\"product_id\"))\ndepartment = clean(data.get(\"department\"))\nconversation_id = clean(data.get(\"conversation_id\"))\nrequest_id = clean(data.get(\"request_id\"))\n\ntry:\n    result_limit = int(data.get(\"limit\") or 20)\nexcept Exception:\n    result_limit = 20\n\nif query_name not in allowed_queries:\n    raise ValueError(\n        \"Unsupported query_name. Allowed values: \"\n        + \", \".join(sorted(allowed_queries))\n    )\n\nif result_limit < 1:\n    result_limit = 1\nif result_limit > 100:\n    result_limit = 100\n\n# Period-based reports require both dates.\nperiod_queries = {\n    \"revenue_summary\",\n    \"revenue_by_period\",\n    \"revenue_by_region\",\n    \"revenue_by_product\",\n    \"expenses_by_department\",\n    \"top_customers\"\n}\n\nif query_name in period_queries:\n    if not start_date or not end_date:\n        raise ValueError(\n            \"start_date and end_date are required for \" + query_name\n        )\n\n# Optional filters are represented as blank strings and converted to NULL in SQL.\nreturn [{\n    \"json\": {\n        \"query_name\": query_name,\n        \"start_date\": start_date,\n        \"end_date\": end_date,\n        \"region\": region,\n        \"product_id\": product_id,\n        \"department\": department,\n        \"limit\": result_limit,\n        \"conversation_id\": conversation_id,\n        \"request_id\": request_id,\n        \"query_status\": \"validated\"\n    }\n}]",
+        "mode": "runOnceForAllItems"
+      }
+    },
+    {
+      "id": "67df4ea9-cb5d-429a-8f0a-219289978a7f",
+      "name": "03 Add Query Context",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -1260,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "b4a273ff-2d9d-4ac3-b469-5cfa4b06e7fa",
+              "name": "query_name",
+              "value": "={{ $json.query_name }}",
+              "type": "string"
+            },
+            {
+              "id": "561da2eb-8023-4d72-a879-d9e52fcdb064",
+              "name": "start_date",
+              "value": "={{ $json.start_date }}",
+              "type": "string"
+            },
+            {
+              "id": "14f7f1bd-0310-432a-b266-7f6c78adc677",
+              "name": "end_date",
+              "value": "={{ $json.end_date }}",
+              "type": "string"
+            },
+            {
+              "id": "dddb7b8b-31ad-4b0e-9ff6-3d6a624551df",
+              "name": "region",
+              "value": "={{ $json.region }}",
+              "type": "string"
+            },
+            {
+              "id": "a987558c-a61f-4115-a7c2-483ce645ca93",
+              "name": "product_id",
+              "value": "={{ $json.product_id }}",
+              "type": "string"
+            },
+            {
+              "id": "849be0c2-15af-4552-9536-1c2131478e97",
+              "name": "department",
+              "value": "={{ $json.department }}",
+              "type": "string"
+            },
+            {
+              "id": "4c5c9b51-1e4c-413c-a165-45477ada39f3",
+              "name": "limit",
+              "value": "={{ $json.limit }}",
+              "type": "number"
+            },
+            {
+              "id": "df46ed41-289d-4c63-8924-f4fcbcc02865",
+              "name": "conversation_id",
+              "value": "={{ $json.conversation_id }}",
+              "type": "string"
+            },
+            {
+              "id": "dac8f1fb-c9e7-4bf0-9a12-a20dacc45f4d",
+              "name": "request_id",
+              "value": "={{ $json.request_id }}",
+              "type": "string"
+            },
+            {
+              "id": "19c94bed-9db1-4153-b623-7f56e8c0aaa8",
+              "name": "query_started_at",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "5b117fb4-2a9d-42a0-a33a-763ccce23992",
+      "name": "04 Route Approved Query",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        -1040,
+        0
+      ],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "f8ef7f61-b596-4690-aeb8-0dfbac8a5c0a",
+                    "leftValue": "={{ $json.query_name }}",
+                    "rightValue": "revenue_summary",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "revenue_summary"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "abc21b29-5135-4899-a21c-4794c013afda",
+                    "leftValue": "={{ $json.query_name }}",
+                    "rightValue": "revenue_by_period",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "revenue_by_period"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "3482327f-9377-4595-8cb5-291805040e6b",
+                    "leftValue": "={{ $json.query_name }}",
+                    "rightValue": "revenue_by_region",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "revenue_by_region"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "de1f0cc0-f2fe-42af-8d86-a82e6da3ca5a",
+                    "leftValue": "={{ $json.query_name }}",
+                    "rightValue": "revenue_by_product",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "revenue_by_product"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "70ab91f7-f11e-46a7-b0b1-ddea3b5257ba",
+                    "leftValue": "={{ $json.query_name }}",
+                    "rightValue": "expenses_by_department",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "expenses_by_department"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "4a06c18f-b1c8-4405-a7ab-0053c94258ef",
+                    "leftValue": "={{ $json.query_name }}",
+                    "rightValue": "low_stock_products",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "low_stock_products"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "f0efcb7c-ceb6-4754-a7ea-4ae902769c6b",
+                    "leftValue": "={{ $json.query_name }}",
+                    "rightValue": "open_support_tickets",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "open_support_tickets"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "id": "967963fc-2545-4eea-a831-4ddcad3fbe2e",
+                    "leftValue": "={{ $json.query_name }}",
+                    "rightValue": "top_customers",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "top_customers"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "none"
+        }
+      }
+    },
+    {
+      "id": "9b20bfa6-864d-474e-8937-ff1972c5a3b4",
+      "name": "05A Revenue Summary",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -760,
+        -700
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n    $1::date AS start_date,\n    $2::date AS end_date,\n    COUNT(*)::integer AS transaction_count,\n    COALESCE(SUM(s.quantity),0)::integer AS units_sold,\n    COALESCE(SUM(s.total_amount),0)::numeric(18,2) AS total_revenue,\n    COALESCE(AVG(s.total_amount),0)::numeric(18,2) AS average_transaction_value,\n    COUNT(DISTINCT s.customer_id)::integer AS unique_customers\nFROM business.sales s\nWHERE s.sale_date >= $1::date\n  AND s.sale_date <= $2::date\n  AND (NULLIF($3,'') IS NULL OR s.region = $3);",
+        "options": {
+          "queryReplacement": "={{ [String($json.start_date),String($json.end_date),String($json.region || '')] }}"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "6b9eb9d9-fc3a-4a39-81b3-3b5e6b252ee7",
+      "name": "05B Revenue by Period",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -760,
+        -500
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n    DATE_TRUNC('day', s.sale_date)::date AS period,\n    COUNT(*)::integer AS transaction_count,\n    COALESCE(SUM(s.quantity),0)::integer AS units_sold,\n    COALESCE(SUM(s.total_amount),0)::numeric(18,2) AS revenue\nFROM business.sales s\nWHERE s.sale_date >= $1::date\n  AND s.sale_date <= $2::date\n  AND (NULLIF($3,'') IS NULL OR s.region = $3)\nGROUP BY DATE_TRUNC('day', s.sale_date)\nORDER BY period;",
+        "options": {
+          "queryReplacement": "={{ [String($json.start_date),String($json.end_date),String($json.region || '')] }}"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "4154ddcf-1944-41cb-96af-e4d7a265ad92",
+      "name": "05C Revenue by Region",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -760,
+        -300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n    s.region,\n    COUNT(*)::integer AS transaction_count,\n    COALESCE(SUM(s.quantity),0)::integer AS units_sold,\n    COALESCE(SUM(s.total_amount),0)::numeric(18,2) AS revenue,\n    ROUND(\n      100.0 * SUM(s.total_amount)\n      / NULLIF(SUM(SUM(s.total_amount)) OVER (),0),\n      2\n    ) AS revenue_share_percent\nFROM business.sales s\nWHERE s.sale_date >= $1::date\n  AND s.sale_date <= $2::date\n  AND (NULLIF($3,'') IS NULL OR s.region = $3)\nGROUP BY s.region\nORDER BY revenue DESC;",
+        "options": {
+          "queryReplacement": "={{ [String($json.start_date),String($json.end_date),String($json.region || '')] }}"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "d430061a-f6f3-4ea2-9ab4-c1c4a20e3998",
+      "name": "05D Revenue by Product",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -760,
+        -100
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n    p.product_id::text AS product_id,\n    p.product_name,\n    p.category,\n    COALESCE(SUM(s.quantity),0)::integer AS units_sold,\n    COALESCE(SUM(s.total_amount),0)::numeric(18,2) AS revenue\nFROM business.sales s\nJOIN business.products p ON p.product_id = s.product_id\nWHERE s.sale_date >= $1::date\n  AND s.sale_date <= $2::date\n  AND (NULLIF($3,'') IS NULL OR s.region = $3)\n  AND (NULLIF($4,'') IS NULL OR p.product_id::text = $4)\nGROUP BY p.product_id, p.product_name, p.category\nORDER BY revenue DESC\nLIMIT $5::integer;",
+        "options": {
+          "queryReplacement": "={{ [String($json.start_date),String($json.end_date),String($json.region || ''),String($json.product_id || ''),Number($json.limit)] }}"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "e9ab0a0c-f89a-43e8-9269-34a6847d1474",
+      "name": "05E Expenses by Department",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -760,
+        100
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n    e.department,\n    e.expense_category,\n    COUNT(*)::integer AS expense_count,\n    COALESCE(SUM(e.amount),0)::numeric(18,2) AS total_expenses,\n    COALESCE(AVG(e.amount),0)::numeric(18,2) AS average_expense\nFROM business.expenses e\nWHERE e.expense_date >= $1::date\n  AND e.expense_date <= $2::date\n  AND (NULLIF($3,'') IS NULL OR e.department = $3)\nGROUP BY e.department, e.expense_category\nORDER BY total_expenses DESC\nLIMIT $4::integer;",
+        "options": {
+          "queryReplacement": "={{ [String($json.start_date),String($json.end_date),String($json.department || ''),Number($json.limit)] }}"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "ff4a035c-27b3-455b-b397-f089d3734079",
+      "name": "05F Low Stock Products",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -760,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n    p.product_id::text AS product_id,\n    p.product_name,\n    p.category,\n    p.stock_quantity,\n    p.reorder_level,\n    (p.reorder_level - p.stock_quantity)::integer AS reorder_shortfall,\n    p.unit_price\nFROM business.products p\nWHERE p.is_active = TRUE\n  AND p.stock_quantity <= p.reorder_level\n  AND (NULLIF($1,'') IS NULL OR p.product_id::text = $1)\nORDER BY reorder_shortfall DESC, p.stock_quantity ASC\nLIMIT $2::integer;",
+        "options": {
+          "queryReplacement": "={{ [String($json.product_id || ''),Number($json.limit)] }}"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "2d0ba7a4-d612-4629-ad05-3dc652378fc1",
+      "name": "05G Open Support Tickets",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -760,
+        500
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n    t.ticket_id::text AS ticket_id,\n    t.customer_id::text AS customer_id,\n    c.customer_name,\n    t.subject,\n    t.priority,\n    t.status,\n    t.created_at,\n    t.updated_at,\n    EXTRACT(DAY FROM (NOW() - t.created_at))::integer AS age_days\nFROM business.support_tickets t\nLEFT JOIN business.customers c ON c.customer_id = t.customer_id\nWHERE t.status IN ('open','in_progress','pending')\n  AND (NULLIF($1,'') IS NULL OR c.region = $1)\nORDER BY\n  CASE t.priority\n    WHEN 'critical' THEN 1\n    WHEN 'high' THEN 2\n    WHEN 'medium' THEN 3\n    ELSE 4\n  END,\n  t.created_at ASC\nLIMIT $2::integer;",
+        "options": {
+          "queryReplacement": "={{ [String($json.region || ''),Number($json.limit)] }}"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "ae3a0fde-2cce-4af3-8eaa-340d07ae756a",
+      "name": "05H Top Customers",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -760,
+        700
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n    c.customer_id::text AS customer_id,\n    c.customer_name,\n    c.region,\n    COUNT(s.sale_id)::integer AS transaction_count,\n    COALESCE(SUM(s.quantity),0)::integer AS units_purchased,\n    COALESCE(SUM(s.total_amount),0)::numeric(18,2) AS total_revenue,\n    MAX(s.sale_date) AS most_recent_purchase\nFROM business.customers c\nJOIN business.sales s ON s.customer_id = c.customer_id\nWHERE s.sale_date >= $1::date\n  AND s.sale_date <= $2::date\n  AND (NULLIF($3,'') IS NULL OR c.region = $3)\nGROUP BY c.customer_id, c.customer_name, c.region\nORDER BY total_revenue DESC\nLIMIT $4::integer;",
+        "options": {
+          "queryReplacement": "={{ [String($json.start_date),String($json.end_date),String($json.region || ''),Number($json.limit)] }}"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "70dcf922-8ba0-4f33-addc-84cd6ea1d94d",
+      "name": "06 Build Database Evidence Package",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -440,
+        0
+      ],
+      "parameters": {
+        "language": "python",
+        "pythonCode": "rows = []\n\nfor item in _items:\n    data = item.get(\"json\", {})\n    if data:\n        rows.append(data)\n\nquery_name = \"\"\nrequest = {}\n\n# Values are restored in the following Set node.\nevidence = []\n\nfor index, row in enumerate(rows):\n    evidence.append({\n        \"evidence_id\": \"DBE\" + str(index + 1),\n        \"source_id\": \"DB1\",\n        \"row_number\": index + 1,\n        \"data\": row\n    })\n\nreturn [{\n    \"json\": {\n        \"query_name\": query_name,\n        \"row_count\": len(rows),\n        \"rows\": rows,\n        \"evidence\": evidence,\n        \"source_registry\": [{\n            \"source_id\": \"DB1\",\n            \"source_type\": \"postgres_query\",\n            \"source_name\": \"Boardroom AI Business Database\",\n            \"verification_status\": \"database_verified\"\n        }],\n        \"query_status\": \"results_found\" if rows else \"no_results_found\",\n        \"known_data_gaps\": [] if rows else [\n            \"The approved database query returned no matching records.\"\n        ],\n        \"grounding_required\": True\n    }\n}]",
+        "mode": "runOnceForAllItems"
+      }
+    },
+    {
+      "id": "96d6e4e5-af08-4890-99a2-95b3a51ad560",
+      "name": "07 Restore Query Metadata",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -180,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a1eb54e7-deee-4595-9390-b89fbe6d932b",
+              "name": "query_name",
+              "value": "={{ $('03 Add Query Context').first().json.query_name }}",
+              "type": "string"
+            },
+            {
+              "id": "f838054e-bbf5-47fc-a647-6d3eb1a098ba",
+              "name": "request_id",
+              "value": "={{ $('03 Add Query Context').first().json.request_id }}",
+              "type": "string"
+            },
+            {
+              "id": "1f7e1864-b734-4afb-b1db-f43841e77a5b",
+              "name": "conversation_id",
+              "value": "={{ $('03 Add Query Context').first().json.conversation_id }}",
+              "type": "string"
+            },
+            {
+              "id": "5499315a-e2b9-4cdb-8332-b4b67cbbac85",
+              "name": "parameters",
+              "value": "={{ {start_date:$('03 Add Query Context').first().json.start_date,end_date:$('03 Add Query Context').first().json.end_date,region:$('03 Add Query Context').first().json.region,product_id:$('03 Add Query Context').first().json.product_id,department:$('03 Add Query Context').first().json.department,limit:$('03 Add Query Context').first().json.limit} }}",
+              "type": "object"
+            },
+            {
+              "id": "55f92cfa-0031-4209-801e-de2c635f18a5",
+              "name": "query_status",
+              "value": "={{ $json.query_status }}",
+              "type": "string"
+            },
+            {
+              "id": "0a7a3f3f-b07e-42c7-bf03-7e6745941da4",
+              "name": "row_count",
+              "value": "={{ $json.row_count }}",
+              "type": "number"
+            },
+            {
+              "id": "c7a94617-d212-477c-9121-db252d228071",
+              "name": "rows",
+              "value": "={{ $json.rows }}",
+              "type": "array"
+            },
+            {
+              "id": "ea697c3b-0b5e-4713-a854-973c4e214feb",
+              "name": "evidence",
+              "value": "={{ $json.evidence }}",
+              "type": "array"
+            },
+            {
+              "id": "1ab4037a-9341-4b75-aee4-6ad63d731694",
+              "name": "source_registry",
+              "value": "={{ $json.source_registry }}",
+              "type": "array"
+            },
+            {
+              "id": "e0438e72-b96f-4b36-9fa2-f4a64f58ce81",
+              "name": "known_data_gaps",
+              "value": "={{ $json.known_data_gaps }}",
+              "type": "array"
+            },
+            {
+              "id": "4a524eb8-f062-488c-ae18-53650442fcc6",
+              "name": "grounding_required",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "fe6c3203-68c7-4696-99b1-8443b9c1ab43",
+              "name": "query_started_at",
+              "value": "={{ $('03 Add Query Context').first().json.query_started_at }}",
+              "type": "string"
+            },
+            {
+              "id": "e5d3ab0b-eeb8-41f9-a914-35a17e30c824",
+              "name": "query_completed_at",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "29ad1409-e82f-4bf2-a28e-3f5e304d5766",
+      "name": "08 Record Structured Query Audit",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        80,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO audit.structured_query_events (\n    workflow_execution_id,\n    request_id,\n    conversation_id,\n    query_name,\n    query_parameters,\n    query_status,\n    row_count,\n    source_registry,\n    result_summary,\n    started_at,\n    completed_at\n)\nVALUES ($1,$2,$3,$4,$5::jsonb,$6,$7,$8::jsonb,$9::jsonb,$10::timestamptz,$11::timestamptz)\nRETURNING structured_query_event_id::text AS structured_query_event_id;",
+        "options": {
+          "queryReplacement": "={{ [String($execution.id),String($json.request_id || ''),String($json.conversation_id || ''),String($json.query_name),JSON.stringify($json.parameters || {}),String($json.query_status),Number($json.row_count || 0),JSON.stringify($json.source_registry || []),JSON.stringify(($json.evidence || []).map(e => ({evidence_id:e.evidence_id,source_id:e.source_id,row_number:e.row_number}))),String($json.query_started_at),String($json.query_completed_at)] }}"
+        }
+      }
+    },
+    {
+      "id": "276282a4-5ae8-45e5-ac2c-d5b195171fd6",
+      "name": "09 Merge Results and Audit",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        320,
+        0
+      ],
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      }
+    },
+    {
+      "id": "c945a8d3-cf87-4546-8d27-ee76c4dc59a0",
+      "name": "10 Return Structured Evidence",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        560,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "b06099b7-ed8f-44be-b0a9-a3fba38cbfa9",
+              "name": "success",
+              "value": "={{ $('07 Restore Query Metadata').first().json.query_status === 'results_found' }}",
+              "type": "boolean"
+            },
+            {
+              "id": "9a86a0b4-c8c9-4993-8cac-3f39bedc5746",
+              "name": "status",
+              "value": "={{ $('07 Restore Query Metadata').first().json.query_status }}",
+              "type": "string"
+            },
+            {
+              "id": "dcbba493-458b-4089-af2d-6c8331ec0277",
+              "name": "query_name",
+              "value": "={{ $('07 Restore Query Metadata').first().json.query_name }}",
+              "type": "string"
+            },
+            {
+              "id": "6ce9a1c0-bc0d-4c2f-88c3-b43712383994",
+              "name": "request_id",
+              "value": "={{ $('07 Restore Query Metadata').first().json.request_id }}",
+              "type": "string"
+            },
+            {
+              "id": "64b5d107-e07d-4bc1-a9a3-ae974dc44cfc",
+              "name": "conversation_id",
+              "value": "={{ $('07 Restore Query Metadata').first().json.conversation_id }}",
+              "type": "string"
+            },
+            {
+              "id": "b1b33eef-5b69-49bb-9a96-8c0e39fd2800",
+              "name": "parameters",
+              "value": "={{ $('07 Restore Query Metadata').first().json.parameters }}",
+              "type": "object"
+            },
+            {
+              "id": "12fc77b5-0db4-4161-bda8-9334e6196ff7",
+              "name": "row_count",
+              "value": "={{ $('07 Restore Query Metadata').first().json.row_count }}",
+              "type": "number"
+            },
+            {
+              "id": "81695abc-148f-4848-b22f-1f1e3e3c377c",
+              "name": "rows",
+              "value": "={{ $('07 Restore Query Metadata').first().json.rows }}",
+              "type": "array"
+            },
+            {
+              "id": "a62efd15-bb19-4aef-ae71-50b4f28b4708",
+              "name": "evidence",
+              "value": "={{ $('07 Restore Query Metadata').first().json.evidence }}",
+              "type": "array"
+            },
+            {
+              "id": "81de8d0d-8cb5-4393-b1fb-ce382a32d9ce",
+              "name": "source_registry",
+              "value": "={{ $('07 Restore Query Metadata').first().json.source_registry }}",
+              "type": "array"
+            },
+            {
+              "id": "00064d22-3f27-4406-819e-1be4023cd86b",
+              "name": "known_data_gaps",
+              "value": "={{ $('07 Restore Query Metadata').first().json.known_data_gaps }}",
+              "type": "array"
+            },
+            {
+              "id": "e90183ef-b268-4dd4-aec2-f64f9da2b86a",
+              "name": "grounding_required",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "6bd164f3-ff42-4d3d-bba3-9f13f3af419a",
+              "name": "structured_query_event_id",
+              "value": "={{ $json.structured_query_event_id }}",
+              "type": "string"
+            },
+            {
+              "id": "0ff7f1e9-d3d0-4bca-97c8-ee8bd22d99d6",
+              "name": "query_started_at",
+              "value": "={{ $('07 Restore Query Metadata').first().json.query_started_at }}",
+              "type": "string"
+            },
+            {
+              "id": "d0db54a8-04bb-4b0d-acab-ce4bdfddb3aa",
+              "name": "query_completed_at",
+              "value": "={{ $('07 Restore Query Metadata').first().json.query_completed_at }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "c5f2dec8-7510-4398-a530-ea2f03bad42f",
+      "name": "IMPORTANT \u2014 Configure After Import",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -1700,
+        -820
+      ],
+      "parameters": {
+        "content": "## Structured Data Query \u2014 Fresh Overhaul\n\nAfter importing:\n\n1. Run the supplied foundation-and-seed SQL.\n2. Select the same Postgres credential on Nodes 05A\u201305H and Node 08.\n3. Do not replace the Switch with model-generated SQL.\n4. The workflow supports only these templates:\n   - revenue_summary\n   - revenue_by_period\n   - revenue_by_region\n   - revenue_by_product\n   - expenses_by_department\n   - low_stock_products\n   - open_support_tickets\n   - top_customers\n5. Date-based queries require start_date and end_date.\n6. Blank optional filters become NULL-safe SQL conditions.\n7. Maximum result limit is 100.\n8. All database evidence uses source ID DB1.",
+        "height": 420,
+        "width": 600
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "04 Route Approved Query": {
+      "main": [
+        [
+          {
+            "node": "05A Revenue Summary",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "05B Revenue by Period",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "05C Revenue by Region",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "05D Revenue by Product",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "05E Expenses by Department",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "05F Low Stock Products",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "05G Open Support Tickets",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "05H Top Customers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "05A Revenue Summary": {
+      "main": [
+        [
+          {
+            "node": "06 Build Database Evidence Package",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "05B Revenue by Period": {
+      "main": [
+        [
+          {
+            "node": "06 Build Database Evidence Package",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "05C Revenue by Region": {
+      "main": [
+        [
+          {
+            "node": "06 Build Database Evidence Package",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "05D Revenue by Product": {
+      "main": [
+        [
+          {
+            "node": "06 Build Database Evidence Package",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "05E Expenses by Department": {
+      "main": [
+        [
+          {
+            "node": "06 Build Database Evidence Package",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "05F Low Stock Products": {
+      "main": [
+        [
+          {
+            "node": "06 Build Database Evidence Package",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "05G Open Support Tickets": {
+      "main": [
+        [
+          {
+            "node": "06 Build Database Evidence Package",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "05H Top Customers": {
+      "main": [
+        [
+          {
+            "node": "06 Build Database Evidence Package",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "01 Structured Query Input": {
+      "main": [
+        [
+          {
+            "node": "02 Validate Query Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "02 Validate Query Request": {
+      "main": [
+        [
+          {
+            "node": "03 Add Query Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "03 Add Query Context": {
+      "main": [
+        [
+          {
+            "node": "04 Route Approved Query",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "06 Build Database Evidence Package": {
+      "main": [
+        [
+          {
+            "node": "07 Restore Query Metadata",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "07 Restore Query Metadata": {
+      "main": [
+        [
+          {
+            "node": "08 Record Structured Query Audit",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "09 Merge Results and Audit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "08 Record Structured Query Audit": {
+      "main": [
+        [
+          {
+            "node": "09 Merge Results and Audit",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "09 Merge Results and Audit": {
+      "main": [
+        [
+          {
+            "node": "10 Return Structured Evidence",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "versionId": "7b7665af-50ea-40c0-bc05-b637c01dd8f4",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

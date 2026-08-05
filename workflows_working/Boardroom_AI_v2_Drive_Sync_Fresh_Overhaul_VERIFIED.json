@@ -1,0 +1,1721 @@
+{
+  "name": "Boardroom AI v2 — Drive Sync — Fresh Overhaul — VERIFIED",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "1aae67a5-654e-4d94-9a64-2233038b0b8a",
+      "name": "01A Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        352,
+        1168
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 6
+            }
+          ]
+        }
+      },
+      "id": "2cc454b0-0ff7-408a-9675-47393b1b1c81",
+      "name": "01B Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        352,
+        1376
+      ],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "0bd0aee7-d6c7-4de9-9c8a-fa5118bd1a85",
+              "name": "policies_folder_id",
+              "value": "1Lfz0mVAqnTUwFB10SW_gE6fRmdEFBc7q",
+              "type": "string"
+            },
+            {
+              "id": "342154fc-0772-4a16-a16a-2fa8b5f38127",
+              "name": "operations_folder_id",
+              "value": "1-kcXg5TZn1WfKVCHC3W21lgAWFWQgqFx",
+              "type": "string"
+            },
+            {
+              "id": "7236e348-6f23-49df-99e7-60bca8ac8cdd",
+              "name": "finance_folder_id",
+              "value": "1qF9j7RyQz8isvYZEV8n_p0R_NQum9SZ7",
+              "type": "string"
+            },
+            {
+              "id": "973bded2-06d7-48a4-9b42-4168f73dc2e3",
+              "name": "products_folder_id",
+              "value": "126iNq6fW3kJPPs840Hl9DaGthlTqAqkb",
+              "type": "string"
+            },
+            {
+              "id": "40be225d-9e46-46bf-a222-0cd6bdc1c8a3",
+              "name": "sales_folder_id",
+              "value": "1yRL55ZvSlWb4ytCncfGVnILVYQM-9oGY",
+              "type": "string"
+            },
+            {
+              "id": "990218f4-7e8e-4031-9a00-befb49e8b066",
+              "name": "client_reports_folder_id",
+              "value": "1DI4L8YUjR_PIY71s-ApzAbxIixq8CVXp",
+              "type": "string"
+            },
+            {
+              "id": "9d05f0bf-c215-405b-ba77-b669defa0915",
+              "name": "default_access_level",
+              "value": "internal",
+              "type": "string"
+            },
+            {
+              "id": "c6ca5932-7078-44f1-b4f7-b0f42879b529",
+              "name": "force_reindex",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "ee0be4f6-f6c7-44db-9bb7-2b94cafb3c9e",
+              "name": "maximum_files_per_folder",
+              "value": 100,
+              "type": "number"
+            },
+            {
+              "id": "914f53fb-72a9-4286-ba7e-186dcde4a517",
+              "name": "sync_started_at",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "dc3ab1af-430e-452c-8881-c77a8207e31f",
+      "name": "02 Set Sync Configuration",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        576,
+        1280
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "fileFolder",
+        "searchMethod": "query",
+        "queryString": "={{ `'${$('02 Set Sync Configuration').first().json.policies_folder_id}' in parents and trashed = false` }}",
+        "returnAll": true,
+        "filter": {},
+        "options": {
+          "fields": [
+            "id",
+            "name",
+            "mimeType",
+            "modifiedTime",
+            "webViewLink",
+            "webContentLink",
+            "parents",
+            "size",
+            "trashed"
+          ]
+        }
+      },
+      "id": "2a345714-42c4-4212-be29-3e2ebfca6a29",
+      "name": "031 Search Policies",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        816,
+        592
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "RbVSQWaioom0lEqJ",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f85d47a9-d919-44c1-8bc7-a192eac065de",
+              "name": "id",
+              "value": "={{ $json.id }}",
+              "type": "string"
+            },
+            {
+              "id": "ad1ff6e6-570d-405d-b3d4-569a198a4484",
+              "name": "name",
+              "value": "={{ $json.name }}",
+              "type": "string"
+            },
+            {
+              "id": "60b6a317-25ae-46b1-bf75-66891f76d640",
+              "name": "mimeType",
+              "value": "={{ $json.mimeType }}",
+              "type": "string"
+            },
+            {
+              "id": "768ba732-8cdc-455a-a9a6-1a26bd8fb904",
+              "name": "modifiedTime",
+              "value": "={{ $json.modifiedTime || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "91663932-d7b5-4b4a-b1fb-49e60a46eb33",
+              "name": "webViewLink",
+              "value": "={{ $json.webViewLink || $json.webContentLink || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "7dc69427-e5a3-46d3-bbb7-9cd8be000580",
+              "name": "parents",
+              "value": "={{ $json.parents || [] }}",
+              "type": "array"
+            },
+            {
+              "id": "28974942-0953-4f1e-8b80-ccdde647ee02",
+              "name": "size",
+              "value": "={{ Number($json.size || 0) }}",
+              "type": "number"
+            },
+            {
+              "id": "01396b00-ae63-4b59-b197-3478ec8b19d2",
+              "name": "trashed",
+              "value": "={{ Boolean($json.trashed) }}",
+              "type": "boolean"
+            },
+            {
+              "id": "96e925ef-010b-4eaa-a2a6-d5a4483cdfe6",
+              "name": "source_folder_name",
+              "value": "Policies",
+              "type": "string"
+            },
+            {
+              "id": "891567fd-59d5-4516-a68f-128d51ac1908",
+              "name": "document_category",
+              "value": "policies",
+              "type": "string"
+            },
+            {
+              "id": "91822d3f-f757-4227-b027-90217cfce86d",
+              "name": "access_level",
+              "value": "={{ $('02 Set Sync Configuration').first().json.default_access_level }}",
+              "type": "string"
+            },
+            {
+              "id": "52a395ba-6acb-49eb-ae37-84d08ee95047",
+              "name": "force_reindex",
+              "value": "={{ $('02 Set Sync Configuration').first().json.force_reindex }}",
+              "type": "boolean"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "089f9c7b-f3e9-4df9-8dea-2b6651b71b7a",
+      "name": "041 Label Policies",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1056,
+        592
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "fileFolder",
+        "searchMethod": "query",
+        "queryString": "={{ `'${$('02 Set Sync Configuration').first().json.operations_folder_id}' in parents and trashed = false` }}",
+        "returnAll": true,
+        "filter": {},
+        "options": {
+          "fields": [
+            "id",
+            "name",
+            "mimeType",
+            "modifiedTime",
+            "webViewLink",
+            "webContentLink",
+            "parents",
+            "size",
+            "trashed"
+          ]
+        }
+      },
+      "id": "b35add83-d421-4dc8-8b78-ea893b94758c",
+      "name": "032 Search Operations",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        816,
+        848
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "RbVSQWaioom0lEqJ",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "95a88531-0a30-4011-b715-ba2011792721",
+              "name": "id",
+              "value": "={{ $json.id }}",
+              "type": "string"
+            },
+            {
+              "id": "bcf65d58-13ed-4447-8997-35d3d6f78180",
+              "name": "name",
+              "value": "={{ $json.name }}",
+              "type": "string"
+            },
+            {
+              "id": "6ad41e9f-fbe3-4d6a-b3bb-11579a6a7e76",
+              "name": "mimeType",
+              "value": "={{ $json.mimeType }}",
+              "type": "string"
+            },
+            {
+              "id": "9d8a9d63-d3d3-410a-8978-2d2683eab713",
+              "name": "modifiedTime",
+              "value": "={{ $json.modifiedTime || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "a88b0cd4-ff1c-412a-acda-342cd7ad6e70",
+              "name": "webViewLink",
+              "value": "={{ $json.webViewLink || $json.webContentLink || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "82546d1e-fe14-4f61-b036-2c2b10d2ee41",
+              "name": "parents",
+              "value": "={{ $json.parents || [] }}",
+              "type": "array"
+            },
+            {
+              "id": "a04e8250-ea89-4704-8a4b-2962673caa46",
+              "name": "size",
+              "value": "={{ Number($json.size || 0) }}",
+              "type": "number"
+            },
+            {
+              "id": "5efaba50-51b6-4910-9c04-d0f99bccfe2a",
+              "name": "trashed",
+              "value": "={{ Boolean($json.trashed) }}",
+              "type": "boolean"
+            },
+            {
+              "id": "e424abee-67c1-442e-9d93-8dd5ca35e4ed",
+              "name": "source_folder_name",
+              "value": "Operations",
+              "type": "string"
+            },
+            {
+              "id": "56c03a0e-2dda-4859-bea6-8d760b279e14",
+              "name": "document_category",
+              "value": "operations",
+              "type": "string"
+            },
+            {
+              "id": "0507e1e9-0016-4bf2-bff6-a1d3f1c6b040",
+              "name": "access_level",
+              "value": "={{ $('02 Set Sync Configuration').first().json.default_access_level }}",
+              "type": "string"
+            },
+            {
+              "id": "61249910-d11d-45ce-a755-0fd62fa4efe7",
+              "name": "force_reindex",
+              "value": "={{ $('02 Set Sync Configuration').first().json.force_reindex }}",
+              "type": "boolean"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "dac16d41-27fa-4f73-b457-def3eb07677e",
+      "name": "042 Label Operations",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1056,
+        848
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "fileFolder",
+        "searchMethod": "query",
+        "queryString": "={{ `'${$('02 Set Sync Configuration').first().json.finance_folder_id}' in parents and trashed = false` }}",
+        "returnAll": true,
+        "filter": {},
+        "options": {
+          "fields": [
+            "id",
+            "name",
+            "mimeType",
+            "modifiedTime",
+            "webViewLink",
+            "webContentLink",
+            "parents",
+            "size",
+            "trashed"
+          ]
+        }
+      },
+      "id": "208d89be-19b5-4fb8-a740-60f81fd14cb2",
+      "name": "033 Search Finance",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        816,
+        1088
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "RbVSQWaioom0lEqJ",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "b0804939-183c-4496-a16a-c98c3d9998c7",
+              "name": "id",
+              "value": "={{ $json.id }}",
+              "type": "string"
+            },
+            {
+              "id": "0d4681d9-93d5-48b6-8b14-eec9b1f2d091",
+              "name": "name",
+              "value": "={{ $json.name }}",
+              "type": "string"
+            },
+            {
+              "id": "57ba8d5f-094d-44cc-b988-94503e20f7d0",
+              "name": "mimeType",
+              "value": "={{ $json.mimeType }}",
+              "type": "string"
+            },
+            {
+              "id": "988f48a4-c53d-4752-a5ef-3953c3465117",
+              "name": "modifiedTime",
+              "value": "={{ $json.modifiedTime || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "94265cfa-6c6c-4d46-81b4-bc9726ef607b",
+              "name": "webViewLink",
+              "value": "={{ $json.webViewLink || $json.webContentLink || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "5c1353b1-a092-489b-bef1-60a876c259ee",
+              "name": "parents",
+              "value": "={{ $json.parents || [] }}",
+              "type": "array"
+            },
+            {
+              "id": "f0039b9d-ece2-4d4f-99de-108766bb3743",
+              "name": "size",
+              "value": "={{ Number($json.size || 0) }}",
+              "type": "number"
+            },
+            {
+              "id": "ee983eaf-253b-46ed-99b7-75f209f24cee",
+              "name": "trashed",
+              "value": "={{ Boolean($json.trashed) }}",
+              "type": "boolean"
+            },
+            {
+              "id": "69ba0ab2-0ff8-4aa3-bc23-34a097373494",
+              "name": "source_folder_name",
+              "value": "Finance",
+              "type": "string"
+            },
+            {
+              "id": "06548d7e-99f4-47c0-9d0f-1b372e847a17",
+              "name": "document_category",
+              "value": "finance",
+              "type": "string"
+            },
+            {
+              "id": "7ce133de-7bb0-4574-9c5e-af5f362ba9cc",
+              "name": "access_level",
+              "value": "={{ $('02 Set Sync Configuration').first().json.default_access_level }}",
+              "type": "string"
+            },
+            {
+              "id": "b06c6e4b-8ed0-4ce8-9476-d3b2671d9ebb",
+              "name": "force_reindex",
+              "value": "={{ $('02 Set Sync Configuration').first().json.force_reindex }}",
+              "type": "boolean"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "acc9bed7-de4f-48fe-8a32-9c9a6fb62098",
+      "name": "043 Label Finance",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1056,
+        1088
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "fileFolder",
+        "searchMethod": "query",
+        "queryString": "={{ `'${$('02 Set Sync Configuration').first().json.products_folder_id}' in parents and trashed = false` }}",
+        "returnAll": true,
+        "filter": {},
+        "options": {
+          "fields": [
+            "id",
+            "name",
+            "mimeType",
+            "modifiedTime",
+            "webViewLink",
+            "webContentLink",
+            "parents",
+            "size",
+            "trashed"
+          ]
+        }
+      },
+      "id": "39238366-4e9a-41cb-9663-31d1be313e74",
+      "name": "034 Search Products",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        816,
+        1344
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "RbVSQWaioom0lEqJ",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "2d120271-96f9-4acd-9122-f1dc87f14d51",
+              "name": "id",
+              "value": "={{ $json.id }}",
+              "type": "string"
+            },
+            {
+              "id": "fa800a4f-6d53-47e3-ba72-f6306ad258da",
+              "name": "name",
+              "value": "={{ $json.name }}",
+              "type": "string"
+            },
+            {
+              "id": "ead10058-cf23-412b-a381-6dd2bb502fc7",
+              "name": "mimeType",
+              "value": "={{ $json.mimeType }}",
+              "type": "string"
+            },
+            {
+              "id": "546bf4d7-5e9f-40d7-bbf7-d90ea17d5252",
+              "name": "modifiedTime",
+              "value": "={{ $json.modifiedTime || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "3eddc5e4-2027-4924-ad13-c8c4f9b17224",
+              "name": "webViewLink",
+              "value": "={{ $json.webViewLink || $json.webContentLink || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "dbbbc31c-dc32-4b41-8d0d-35bd5417278c",
+              "name": "parents",
+              "value": "={{ $json.parents || [] }}",
+              "type": "array"
+            },
+            {
+              "id": "ebc305db-83c4-49a3-ba7d-7d6026761104",
+              "name": "size",
+              "value": "={{ Number($json.size || 0) }}",
+              "type": "number"
+            },
+            {
+              "id": "ac263ed2-4b8b-4b89-9540-70defc341f94",
+              "name": "trashed",
+              "value": "={{ Boolean($json.trashed) }}",
+              "type": "boolean"
+            },
+            {
+              "id": "c73302c9-cbc8-43c1-8a49-f800b29435ab",
+              "name": "source_folder_name",
+              "value": "Products",
+              "type": "string"
+            },
+            {
+              "id": "a0434613-005d-406b-8541-bd715d929434",
+              "name": "document_category",
+              "value": "products",
+              "type": "string"
+            },
+            {
+              "id": "7282a4cd-2fe7-4918-9a17-8b5c7feed1f1",
+              "name": "access_level",
+              "value": "={{ $('02 Set Sync Configuration').first().json.default_access_level }}",
+              "type": "string"
+            },
+            {
+              "id": "d23fa84a-6e7e-40e1-9cd3-1d56053e9852",
+              "name": "force_reindex",
+              "value": "={{ $('02 Set Sync Configuration').first().json.force_reindex }}",
+              "type": "boolean"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "d489bcba-b7e3-4a6c-bf2b-ac065706f974",
+      "name": "044 Label Products",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1056,
+        1344
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "fileFolder",
+        "searchMethod": "query",
+        "queryString": "={{ `'${$('02 Set Sync Configuration').first().json.sales_folder_id}' in parents and trashed = false` }}",
+        "returnAll": true,
+        "filter": {},
+        "options": {
+          "fields": [
+            "id",
+            "name",
+            "mimeType",
+            "modifiedTime",
+            "webViewLink",
+            "webContentLink",
+            "parents",
+            "size",
+            "trashed"
+          ]
+        }
+      },
+      "id": "a753174d-139a-48b3-b255-b78ae12ed7b3",
+      "name": "035 Search Sales",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        816,
+        1600
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "RbVSQWaioom0lEqJ",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "83690be9-2677-4d13-8348-613afc257090",
+              "name": "id",
+              "value": "={{ $json.id }}",
+              "type": "string"
+            },
+            {
+              "id": "434c8628-8701-4d54-b1c4-757ae1f25eaf",
+              "name": "name",
+              "value": "={{ $json.name }}",
+              "type": "string"
+            },
+            {
+              "id": "2b87986e-5653-43d8-98ed-c9141900e18f",
+              "name": "mimeType",
+              "value": "={{ $json.mimeType }}",
+              "type": "string"
+            },
+            {
+              "id": "addb9603-a7e7-44d8-8d16-15bab51a0ccf",
+              "name": "modifiedTime",
+              "value": "={{ $json.modifiedTime || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "f81a692c-2503-42c6-8756-8db29b286588",
+              "name": "webViewLink",
+              "value": "={{ $json.webViewLink || $json.webContentLink || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "b9c82ad2-11b8-42fe-94a6-b6a4c451812b",
+              "name": "parents",
+              "value": "={{ $json.parents || [] }}",
+              "type": "array"
+            },
+            {
+              "id": "b04910cd-0030-472c-b547-57fffdb57b63",
+              "name": "size",
+              "value": "={{ Number($json.size || 0) }}",
+              "type": "number"
+            },
+            {
+              "id": "dcc45512-8afa-46dd-a3aa-5bc58b35a091",
+              "name": "trashed",
+              "value": "={{ Boolean($json.trashed) }}",
+              "type": "boolean"
+            },
+            {
+              "id": "01330de5-d201-43b1-8042-882b2a0fb257",
+              "name": "source_folder_name",
+              "value": "Sales",
+              "type": "string"
+            },
+            {
+              "id": "0cd8af38-fe45-4ce9-9a8f-a51923ed0719",
+              "name": "document_category",
+              "value": "sales",
+              "type": "string"
+            },
+            {
+              "id": "d1ec7fb2-58b8-42da-b507-077387c4102f",
+              "name": "access_level",
+              "value": "={{ $('02 Set Sync Configuration').first().json.default_access_level }}",
+              "type": "string"
+            },
+            {
+              "id": "06acb5a3-e441-445c-9906-cc77992b46ff",
+              "name": "force_reindex",
+              "value": "={{ $('02 Set Sync Configuration').first().json.force_reindex }}",
+              "type": "boolean"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a4eed16f-fd0d-4f63-8bf8-15a0f216df9d",
+      "name": "045 Label Sales",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1056,
+        1600
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "fileFolder",
+        "searchMethod": "query",
+        "queryString": "={{ `'${$('02 Set Sync Configuration').first().json.client_reports_folder_id}' in parents and trashed = false` }}",
+        "returnAll": true,
+        "filter": {},
+        "options": {
+          "fields": [
+            "id",
+            "name",
+            "mimeType",
+            "modifiedTime",
+            "webViewLink",
+            "webContentLink",
+            "parents",
+            "size",
+            "trashed"
+          ]
+        }
+      },
+      "id": "8b1048a4-f89a-4fa4-943c-df21f1aebafb",
+      "name": "036 Search Client Reports",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        816,
+        1840
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "RbVSQWaioom0lEqJ",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "3899777f-6894-4c08-8e99-39111d7df1ab",
+              "name": "id",
+              "value": "={{ $json.id }}",
+              "type": "string"
+            },
+            {
+              "id": "c9985aba-1f24-425e-9671-57f8283c00e2",
+              "name": "name",
+              "value": "={{ $json.name }}",
+              "type": "string"
+            },
+            {
+              "id": "75926659-f8ce-4ace-8ab1-f8da3b2243e4",
+              "name": "mimeType",
+              "value": "={{ $json.mimeType }}",
+              "type": "string"
+            },
+            {
+              "id": "ecfb0e9a-6d4e-427a-b413-ee32bec4fc15",
+              "name": "modifiedTime",
+              "value": "={{ $json.modifiedTime || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "7991ff1c-258a-4f8e-8024-775808447778",
+              "name": "webViewLink",
+              "value": "={{ $json.webViewLink || $json.webContentLink || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "b626e21d-19da-4fea-a2d5-a8235f688e7d",
+              "name": "parents",
+              "value": "={{ $json.parents || [] }}",
+              "type": "array"
+            },
+            {
+              "id": "08cac8d0-c0f4-4c88-8d34-c2c4a3521b5c",
+              "name": "size",
+              "value": "={{ Number($json.size || 0) }}",
+              "type": "number"
+            },
+            {
+              "id": "6249b8ef-d830-41f6-95be-c4ed1dfa2ba1",
+              "name": "trashed",
+              "value": "={{ Boolean($json.trashed) }}",
+              "type": "boolean"
+            },
+            {
+              "id": "e530c1ad-8c1c-47b8-a14b-a24acb366f74",
+              "name": "source_folder_name",
+              "value": "Client Reports",
+              "type": "string"
+            },
+            {
+              "id": "b20b9138-f7a9-4628-970f-ea563a1ac4c0",
+              "name": "document_category",
+              "value": "client_reports",
+              "type": "string"
+            },
+            {
+              "id": "3f094689-5863-410c-99ba-645f0cddffcd",
+              "name": "access_level",
+              "value": "={{ $('02 Set Sync Configuration').first().json.default_access_level }}",
+              "type": "string"
+            },
+            {
+              "id": "fd7c7eba-0d2f-4f08-acff-54f9946e76f4",
+              "name": "force_reindex",
+              "value": "={{ $('02 Set Sync Configuration').first().json.force_reindex }}",
+              "type": "boolean"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a0fa0cb3-77c2-428b-be23-26435b9718cb",
+      "name": "046 Label Client Reports",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1056,
+        1840
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "ccdf4aef-118e-4bec-b361-224e2d4828da",
+      "name": "05A Merge Policies and Operations",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1328,
+        736
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "4a347fa7-a46f-4730-b02f-afb99dbe0440",
+      "name": "05B Merge Finance and Products",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1328,
+        1120
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "425547d1-dddf-4c53-95c9-a53e59c88651",
+      "name": "05C Merge Sales and Client Reports",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1328,
+        1552
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "28890932-3d0f-476a-b182-019cc3b0d7ed",
+      "name": "05D Merge First Four Categories",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1600,
+        992
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "0876a48f-4270-4244-a028-49f386e0c2d6",
+      "name": "05E Merge All Drive Files",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1840,
+        1216
+      ]
+    },
+    {
+      "parameters": {
+        "language": "python",
+        "pythonCode": "output_items = []\n\nfor item in _items:\n    data = item.get(\"json\", {})\n\n    file_id = str(data.get(\"id\") or \"\").strip()\n    name = str(data.get(\"name\") or \"\").strip()\n    mime_type = str(data.get(\"mimeType\") or \"\").strip().lower()\n    modified_time = str(data.get(\"modifiedTime\") or \"\").strip()\n\n    if not file_id or not name or not mime_type:\n        continue\n    if bool(data.get(\"trashed\", False)):\n        continue\n    if mime_type == \"application/vnd.google-apps.folder\":\n        continue\n\n    # modifiedTime is mandatory because Document Ingestion uses it as a stable checksum.\n    if not modified_time:\n        output_items.append({\n            \"json\": {\n                **data,\n                \"sync_validation_error\": \"missing_modified_time\",\n                \"sync_validation_valid\": False\n            }\n        })\n        continue\n\n    output_items.append({\n        \"json\": {\n            **data,\n            \"sync_validation_valid\": True\n        }\n    })\n\nreturn output_items"
+      },
+      "id": "3f14153e-9234-4088-8b78-2633912f69f7",
+      "name": "06 Validate Drive Results",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2080,
+        1216
+      ]
+    },
+    {
+      "parameters": {
+        "language": "pythonNative",
+        "pythonCode": "output_items = []\n\ndef clean(value):\n    if value is None:\n        return \"\"\n    return str(value).strip()\n\nfor item in _items:\n    data = item.get(\"json\", {})\n\n    output_items.append({\n        \"json\": {\n            \"drive_file_id\": clean(data.get(\"id\")),\n            \"document_name\": clean(data.get(\"name\")),\n            \"mime_type\": clean(data.get(\"mimeType\")).lower(),\n            \"modified_time\": clean(data.get(\"modifiedTime\")),\n            \"source_uri\": clean(data.get(\"webViewLink\") or data.get(\"webContentLink\")),\n            \"document_category\": clean(data.get(\"document_category\")).lower() or \"general\",\n            \"access_level\": clean(data.get(\"access_level\")).lower() or \"internal\",\n            \"force_reindex\": bool(data.get(\"force_reindex\", False)),\n            \"source_folder_name\": clean(data.get(\"source_folder_name\")),\n            \"file_size\": int(data.get(\"size\") or 0),\n            \"source_type\": \"google_drive\",\n            \"sync_validation_valid\": bool(data.get(\"sync_validation_valid\", False)),\n            \"sync_validation_error\": clean(data.get(\"sync_validation_error\"))\n        }\n    })\n\nreturn output_items"
+      },
+      "id": "ddd57d5e-3018-4bf2-8420-0e7583aea9eb",
+      "name": "07 Prepare Ingestion Records",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2320,
+        1216
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "0c45d968-b1b2-4a91-9b3a-ec168941d8a4",
+              "leftValue": "={{ $json.sync_validation_valid === true && ['application/pdf','text/plain','text/markdown','text/csv','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','application/vnd.google-apps.document','application/vnd.google-apps.spreadsheet'].includes($json.mime_type) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "482b942a-014e-4e4d-a0fe-5ca5abf46f96",
+      "name": "08 Supported and Valid File?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2560,
+        1216
+      ]
+    },
+    {
+      "parameters": {
+        "language": "pythonNative",
+        "pythonCode": "output_items = []\n\nfor item in _items:\n    data = item.get(\"json\", {})\n    reason = data.get(\"sync_validation_error\") or \"unsupported_mime_type\"\n\n    output_items.append({\n        \"json\": {\n            **data,\n            \"success\": False,\n            \"status\": \"unsupported\",\n            \"reason\": reason,\n            \"sync_item_completed\": True\n        }\n    })\n\nreturn output_items"
+      },
+      "id": "f721910d-5848-44d0-8eb2-95349e444027",
+      "name": "09A Return Unsupported File",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2800,
+        1472
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "d49733b2-5800-4250-bc48-8139502930ce",
+      "name": "09B Loop Over Files",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        2800,
+        1136
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "skcvIkmVgv5gHNfT",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/skcvIkmVgv5gHNfT",
+          "cachedResultName": "Boardroom AI v2 — Document Ingestion — Fresh Overhaul"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "drive_file_id": "={{ $json.drive_file_id }}",
+            "document_name": "={{ $json.document_name }}",
+            "mime_type": "={{ $json.mime_type }}",
+            "modified_time": "={{ $json.modified_time }}",
+            "source_uri": "={{ $json.source_uri }}",
+            "document_category": "={{ $json.document_category }}",
+            "access_level": "={{ $json.access_level }}",
+            "force_reindex": "={{ String($json.force_reindex ?? false) }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "drive_file_id",
+              "displayName": "drive_file_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "document_name",
+              "displayName": "document_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "mime_type",
+              "displayName": "mime_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "modified_time",
+              "displayName": "modified_time",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "source_uri",
+              "displayName": "source_uri",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "document_category",
+              "displayName": "document_category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "access_level",
+              "displayName": "access_level",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "force_reindex",
+              "displayName": "force_reindex",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "7fc012ef-6f67-4b07-a881-03297ea652e6",
+      "name": "10 Call Document Ingestion",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        3056,
+        1136
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "language": "python",
+        "pythonCode": "output_items = []\n\nfor item in _items:\n    data = item.get(\"json\", {})\n    status = str(data.get(\"status\") or \"\").strip().lower()\n    error_value = data.get(\"error\") or data.get(\"message\") or data.get(\"description\")\n\n    if status in {\"indexed\", \"skipped\", \"failed\"}:\n        output = {\n            **data,\n            \"success\": bool(data.get(\"success\", False)),\n            \"status\": status,\n            \"sync_item_completed\": True\n        }\n    elif error_value:\n        output = {\n            **data,\n            \"success\": False,\n            \"status\": \"failed\",\n            \"reason\": \"document_ingestion_service_error\",\n            \"error_message\": str(error_value),\n            \"sync_item_completed\": True\n        }\n    else:\n        output = {\n            **data,\n            \"success\": False,\n            \"status\": status or \"unknown\",\n            \"reason\": data.get(\"reason\") or \"unknown_ingestion_result\",\n            \"sync_item_completed\": True\n        }\n\n    output_items.append({\"json\": output})\n\nreturn output_items"
+      },
+      "id": "cb89842d-c43d-4a29-93bc-5155b431c699",
+      "name": "11 Normalise Ingestion Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3312,
+        1136
+      ]
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "results",
+        "options": {}
+      },
+      "id": "b598e076-6a15-44e1-99c6-621625c56288",
+      "name": "12 Aggregate Processed Results",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        3056,
+        880
+      ]
+    },
+    {
+      "parameters": {
+        "language": "python",
+        "pythonCode": "data = _items[0].get(\"json\", {})\nresults = data.get(\"results\", [])\n\nif not isinstance(results, list):\n    results = []\n\nindexed = []\nskipped = []\nfailed = []\nunsupported = []\nunknown = []\n\nfor result in results:\n    if not isinstance(result, dict):\n        continue\n\n    status = str(result.get(\"status\") or \"\").strip().lower()\n\n    if status == \"indexed\":\n        indexed.append(result)\n    elif status == \"skipped\":\n        skipped.append(result)\n    elif status == \"failed\":\n        failed.append(result)\n    elif status == \"unsupported\":\n        unsupported.append(result)\n    else:\n        unknown.append(result)\n\ntotal_files = len(results)\n\nreturn [{\n    \"json\": {\n        \"success\": len(failed) == 0 and len(unknown) == 0,\n        \"status\": \"completed\" if len(failed) == 0 and len(unknown) == 0 else \"completed_with_failures\",\n        \"total_files\": total_files,\n        \"indexed_count\": len(indexed),\n        \"skipped_count\": len(skipped),\n        \"failed_count\": len(failed),\n        \"unsupported_count\": len(unsupported),\n        \"unknown_count\": len(unknown),\n        \"indexed_documents\": indexed,\n        \"skipped_documents\": skipped,\n        \"failed_documents\": failed,\n        \"unsupported_documents\": unsupported,\n        \"unknown_results\": unknown\n    }\n}]"
+      },
+      "id": "1b59b8b2-097f-422a-b901-0b775415bde6",
+      "name": "13 Build Drive Sync Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3312,
+        880
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO audit.drive_sync_events (\n    workflow_execution_id,\n    sync_status,\n    total_files,\n    indexed_count,\n    skipped_count,\n    failed_count,\n    unsupported_count,\n    unknown_count,\n    details,\n    started_at,\n    completed_at\n)\nVALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10::timestamptz,NOW())\nRETURNING sync_event_id::text AS sync_event_id, completed_at;",
+        "options": {
+          "queryReplacement": "={{ [String($execution.id),String($json.status),Number($json.total_files || 0),Number($json.indexed_count || 0),Number($json.skipped_count || 0),Number($json.failed_count || 0),Number($json.unsupported_count || 0),Number($json.unknown_count || 0),JSON.stringify({indexed_documents:$json.indexed_documents || [],skipped_documents:$json.skipped_documents || [],failed_documents:$json.failed_documents || [],unsupported_documents:$json.unsupported_documents || [],unknown_results:$json.unknown_results || []}),String($('02 Set Sync Configuration').first().json.sync_started_at)] }}"
+        }
+      },
+      "id": "dfdc5690-303e-4fc0-9aa6-8d051ae6e75f",
+      "name": "14 Record Drive Sync Audit",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        3568,
+        880
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "IuwkbIJ87myM730E",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "id": "c698ade2-2154-4e04-a2c2-7d756c8bc569",
+      "name": "15 Merge Summary and Audit",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        3808,
+        880
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "16371b39-0f09-4e29-8cc5-9adf37830533",
+              "name": "success",
+              "value": "={{ $('13 Build Drive Sync Summary').first().json.success }}",
+              "type": "boolean"
+            },
+            {
+              "id": "7208f714-b985-4082-9386-e4fc8522a656",
+              "name": "status",
+              "value": "={{ $('13 Build Drive Sync Summary').first().json.status }}",
+              "type": "string"
+            },
+            {
+              "id": "9efb9f81-0ce5-44e9-9ff5-2e61f7fa9012",
+              "name": "source_type",
+              "value": "google_drive",
+              "type": "string"
+            },
+            {
+              "id": "964aba2e-aa70-4f3d-901a-a4642b1b8b24",
+              "name": "total_files",
+              "value": "={{ $('13 Build Drive Sync Summary').first().json.total_files }}",
+              "type": "number"
+            },
+            {
+              "id": "15fe7239-70f7-4d88-bf63-f716663353df",
+              "name": "indexed_count",
+              "value": "={{ $('13 Build Drive Sync Summary').first().json.indexed_count }}",
+              "type": "number"
+            },
+            {
+              "id": "83658667-ab89-4e40-a835-aec115ae95f2",
+              "name": "skipped_count",
+              "value": "={{ $('13 Build Drive Sync Summary').first().json.skipped_count }}",
+              "type": "number"
+            },
+            {
+              "id": "10de6051-fe89-413f-b51d-ad916ab0ed4e",
+              "name": "failed_count",
+              "value": "={{ $('13 Build Drive Sync Summary').first().json.failed_count }}",
+              "type": "number"
+            },
+            {
+              "id": "e502238e-84e3-40b4-8d7e-51a2e943a774",
+              "name": "unsupported_count",
+              "value": "={{ $('13 Build Drive Sync Summary').first().json.unsupported_count }}",
+              "type": "number"
+            },
+            {
+              "id": "db241dc0-5c1b-491e-bf52-47d7a030565b",
+              "name": "unknown_count",
+              "value": "={{ $('13 Build Drive Sync Summary').first().json.unknown_count }}",
+              "type": "number"
+            },
+            {
+              "id": "43e3cafb-e4d7-4e61-bdc7-8e65649f89f0",
+              "name": "sync_event_id",
+              "value": "={{ $json.sync_event_id }}",
+              "type": "string"
+            },
+            {
+              "id": "0f0dea25-c80c-47d9-9217-eb69410a8da5",
+              "name": "sync_started_at",
+              "value": "={{ $('02 Set Sync Configuration').first().json.sync_started_at }}",
+              "type": "string"
+            },
+            {
+              "id": "73bbef98-754c-4bb9-b277-ac863895508f",
+              "name": "sync_completed_at",
+              "value": "={{ $json.completed_at || $now.toISO() }}",
+              "type": "string"
+            },
+            {
+              "id": "3a2f0268-7fc8-4332-9176-deb28503ef62",
+              "name": "workflow_execution_id",
+              "value": "={{ $execution.id }}",
+              "type": "string"
+            },
+            {
+              "id": "5291128f-96bd-4a7d-a008-c5b201464d88",
+              "name": "indexed_documents",
+              "value": "={{ $('13 Build Drive Sync Summary').first().json.indexed_documents }}",
+              "type": "array"
+            },
+            {
+              "id": "5cc47ed0-7b93-4afd-90f7-0b2c114b767c",
+              "name": "skipped_documents",
+              "value": "={{ $('13 Build Drive Sync Summary').first().json.skipped_documents }}",
+              "type": "array"
+            },
+            {
+              "id": "5fddcd46-f004-4507-89ec-7e7406a4f58f",
+              "name": "failed_documents",
+              "value": "={{ $('13 Build Drive Sync Summary').first().json.failed_documents }}",
+              "type": "array"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "c68a4ca9-5d21-48fb-b396-883c876842a2",
+      "name": "16 Return Drive Sync Summary",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        4048,
+        880
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Drive Sync — Fresh Overhaul\n\nAfter importing:\n\n1. Replace all six folder IDs in **02 Set Sync Configuration**.\n2. Select the Google Drive credential in all six Search nodes.\n3. Open **10 Call Document Ingestion** and select:\n   `Boardroom AI v2 — Document Ingestion — Fresh Overhaul`\n4. Select the Postgres credential in **14 Record Drive Sync Audit**.\n5. Leave the Schedule Trigger disabled until manual testing passes.\n6. Confirm the Loop node's output labels after import:\n   - `loop` must connect to Node 10\n   - `done` must connect to Node 12\n\nThis workflow requires Google Drive `modifiedTime`. Missing values are rejected instead of generating unstable checksums.",
+        "height": 360,
+        "width": 580
+      },
+      "id": "12736c72-d8ab-4e7a-955c-88d254995431",
+      "name": "IMPORTANT — Configure After Import",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        336,
+        528
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "02 Set Sync Configuration": {
+      "main": [
+        [
+          {
+            "node": "031 Search Policies",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "032 Search Operations",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "033 Search Finance",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "034 Search Products",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "035 Search Sales",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "036 Search Client Reports",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "031 Search Policies": {
+      "main": [
+        [
+          {
+            "node": "041 Label Policies",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "032 Search Operations": {
+      "main": [
+        [
+          {
+            "node": "042 Label Operations",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "033 Search Finance": {
+      "main": [
+        [
+          {
+            "node": "043 Label Finance",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "034 Search Products": {
+      "main": [
+        [
+          {
+            "node": "044 Label Products",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "035 Search Sales": {
+      "main": [
+        [
+          {
+            "node": "045 Label Sales",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "036 Search Client Reports": {
+      "main": [
+        [
+          {
+            "node": "046 Label Client Reports",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "041 Label Policies": {
+      "main": [
+        [
+          {
+            "node": "05A Merge Policies and Operations",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "042 Label Operations": {
+      "main": [
+        [
+          {
+            "node": "05A Merge Policies and Operations",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "043 Label Finance": {
+      "main": [
+        [
+          {
+            "node": "05B Merge Finance and Products",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "044 Label Products": {
+      "main": [
+        [
+          {
+            "node": "05B Merge Finance and Products",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "045 Label Sales": {
+      "main": [
+        [
+          {
+            "node": "05C Merge Sales and Client Reports",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "046 Label Client Reports": {
+      "main": [
+        [
+          {
+            "node": "05C Merge Sales and Client Reports",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "05A Merge Policies and Operations": {
+      "main": [
+        [
+          {
+            "node": "05D Merge First Four Categories",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "05B Merge Finance and Products": {
+      "main": [
+        [
+          {
+            "node": "05D Merge First Four Categories",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "05D Merge First Four Categories": {
+      "main": [
+        [
+          {
+            "node": "05E Merge All Drive Files",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "05C Merge Sales and Client Reports": {
+      "main": [
+        [
+          {
+            "node": "05E Merge All Drive Files",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "05E Merge All Drive Files": {
+      "main": [
+        [
+          {
+            "node": "06 Validate Drive Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "06 Validate Drive Results": {
+      "main": [
+        [
+          {
+            "node": "07 Prepare Ingestion Records",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "07 Prepare Ingestion Records": {
+      "main": [
+        [
+          {
+            "node": "08 Supported and Valid File?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "08 Supported and Valid File?": {
+      "main": [
+        [
+          {
+            "node": "09B Loop Over Files",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "09A Return Unsupported File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "10 Call Document Ingestion": {
+      "main": [
+        [
+          {
+            "node": "11 Normalise Ingestion Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "11 Normalise Ingestion Result": {
+      "main": [
+        [
+          {
+            "node": "09B Loop Over Files",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "09B Loop Over Files": {
+      "main": [
+        [
+          {
+            "node": "12 Aggregate Processed Results",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "10 Call Document Ingestion",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "12 Aggregate Processed Results": {
+      "main": [
+        [
+          {
+            "node": "13 Build Drive Sync Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "13 Build Drive Sync Summary": {
+      "main": [
+        [
+          {
+            "node": "14 Record Drive Sync Audit",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "15 Merge Summary and Audit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "14 Record Drive Sync Audit": {
+      "main": [
+        [
+          {
+            "node": "15 Merge Summary and Audit",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "15 Merge Summary and Audit": {
+      "main": [
+        [
+          {
+            "node": "16 Return Drive Sync Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "01A Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "02 Set Sync Configuration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "01B Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "02 Set Sync Configuration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "288aafc1-e218-4d67-9af4-0307c1bbdcd4",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "eff66c94d0ff0939f7e18d28ae839efbb431bd10e25f5dc561ade42030466155"
+  },
+  "nodeGroups": [],
+  "id": "iaUaO8GZ5CkHX9cf",
+  "tags": []
+}

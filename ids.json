@@ -1,0 +1,14 @@
+[
+  {
+    "policies_folder_id": "1Lfz0mVAqnTUwFB10SW_gE6fRmdEFBc7q",
+    "operations_folder_id": "1-kcXg5TZn1WfKVCHC3W21lgAWFWQgqFx",
+    "finance_folder_id": "1qF9j7RyQz8isvYZEV8n_p0R_NQum9SZ7",
+    "products_folder_id": "126iNq6fW3kJPPs840Hl9DaGthlTqAqkb",
+    "sales_folder_id": "1yRL55ZvSlWb4ytCncfGVnILVYQM-9oGY",
+    "client_reports_folder_id": "1DI4L8YUjR_PIY71s-ApzAbxIixq8CVXp",
+    "default_access_level": "internal",
+    "force_reindex": false,
+    "maximum_files_per_folder": 100,
+    "sync_started_at": "2026-08-04T20:51:07.466+01:00"
+  }
+]

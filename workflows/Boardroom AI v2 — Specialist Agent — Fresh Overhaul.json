@@ -1,0 +1,1193 @@
+{
+  "name": "Boardroom AI v2 — Specialist Agent — Fresh Overhaul",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "query"
+            },
+            {
+              "name": "agent_name"
+            },
+            {
+              "name": "agent_role"
+            },
+            {
+              "name": "access_level"
+            },
+            {
+              "name": "document_category"
+            },
+            {
+              "name": "top_k",
+              "type": "number"
+            },
+            {
+              "name": "minimum_score",
+              "type": "number"
+            },
+            {
+              "name": "conversation_id"
+            },
+            {
+              "name": "request_id"
+            },
+            {
+              "name": "response_style"
+            }
+          ]
+        }
+      },
+      "id": "ff70ad14-49b4-4865-8507-89494c3750a7",
+      "name": "01 Specialist Agent Input",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        32,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "language": "pythonNative",
+        "pythonCode": "data = _items[0][\"json\"]\ndef clean(v): return \"\" if v is None else str(v).strip()\nq=clean(data.get(\"query\"))\nif not q: raise ValueError(\"query is required\")\ntry: top_k=max(1,min(20,int(data.get(\"top_k\") or 8)))\nexcept Exception: top_k=8\ntry: minimum_score=max(0.0,min(1.0,float(data.get(\"minimum_score\") or 0)))\nexcept Exception: minimum_score=0.0\naccess=clean(data.get(\"access_level\")).lower() or \"internal\"\nif access not in {\"public\",\"internal\",\"confidential\",\"restricted\"}: raise ValueError(\"Invalid access_level\")\nstyle=clean(data.get(\"response_style\")).lower() or \"concise\"\nif style not in {\"concise\",\"detailed\",\"executive\",\"technical\"}: style=\"concise\"\nreturn [{\"json\":{\"query\":q,\"agent_name\":clean(data.get(\"agent_name\")) or \"Boardroom Specialist\",\"agent_role\":clean(data.get(\"agent_role\")) or \"Internal knowledge specialist\",\"access_level\":access,\"document_category\":clean(data.get(\"document_category\")).lower(),\"top_k\":top_k,\"minimum_score\":minimum_score,\"conversation_id\":clean(data.get(\"conversation_id\")),\"request_id\":clean(data.get(\"request_id\")),\"response_style\":style}}]"
+      },
+      "id": "3a020ddc-fb70-4229-aa3c-be0833475423",
+      "name": "02 Validate Specialist Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "07700887-5c67-40fa-ad7e-5f5aea0a9f31",
+              "name": "query",
+              "value": "={{ $json.query }}",
+              "type": "string"
+            },
+            {
+              "id": "11ed75a5-d308-4af0-91e3-ad0b38a9b82b",
+              "name": "agent_name",
+              "value": "={{ $json.agent_name }}",
+              "type": "string"
+            },
+            {
+              "id": "9e04b0a9-da0a-414e-92fd-076221df669b",
+              "name": "agent_role",
+              "value": "={{ $json.agent_role }}",
+              "type": "string"
+            },
+            {
+              "id": "bafb6cca-2620-473e-8dc7-63772db6fd23",
+              "name": "access_level",
+              "value": "={{ $json.access_level }}",
+              "type": "string"
+            },
+            {
+              "id": "a3b438ea-66c1-4a71-a553-0a1cd3b8bb4b",
+              "name": "document_category",
+              "value": "={{ $json.document_category }}",
+              "type": "string"
+            },
+            {
+              "id": "0235a4c2-2c72-49c5-9e82-ae7b905dae96",
+              "name": "top_k",
+              "value": "={{ $json.top_k }}",
+              "type": "number"
+            },
+            {
+              "id": "248f9a08-9b0c-49c5-b862-e022de83977a",
+              "name": "minimum_score",
+              "value": "={{ $json.minimum_score }}",
+              "type": "number"
+            },
+            {
+              "id": "7a0b9132-997f-488e-a45c-a5ecba264c44",
+              "name": "conversation_id",
+              "value": "={{ $json.conversation_id }}",
+              "type": "string"
+            },
+            {
+              "id": "138c617b-e8b8-42f1-9df6-f3ecbb1839d7",
+              "name": "request_id",
+              "value": "={{ $json.request_id }}",
+              "type": "string"
+            },
+            {
+              "id": "7c77c6a5-8f02-48ff-bf11-9f1ad3469e81",
+              "name": "response_style",
+              "value": "={{ $json.response_style }}",
+              "type": "string"
+            },
+            {
+              "id": "156bc657-c5fe-4ef2-a037-943f936fe780",
+              "name": "agent_started_at",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "15dc4e95-caee-4dd4-9033-7a9dd52850b5",
+      "name": "03 Add Agent Timestamp",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        464,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "LZKo2WNtYWHaKFbu",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/LZKo2WNtYWHaKFbu",
+          "cachedResultName": "Boardroom AI v2 — Knowledge Retrieval — Fresh Overhaul"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "query": "={{ $json.query }}",
+            "access_level": "={{ $json.access_level }}",
+            "document_category": "={{ $json.document_category }}",
+            "top_k": "={{ $json.top_k }}",
+            "minimum_score": "={{ $json.minimum_score }}",
+            "conversation_id": "={{ $json.conversation_id }}",
+            "request_id": "={{ $json.request_id }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "query",
+              "displayName": "query",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "access_level",
+              "displayName": "access_level",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "document_category",
+              "displayName": "document_category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "top_k",
+              "displayName": "top_k",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "number",
+              "removed": false
+            },
+            {
+              "id": "minimum_score",
+              "displayName": "minimum_score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "number",
+              "removed": false
+            },
+            {
+              "id": "conversation_id",
+              "displayName": "conversation_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "request_id",
+              "displayName": "request_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "8023e62a-441b-4f29-86b3-2f470e784474",
+      "name": "04 Call Knowledge Retrieval",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        688,
+        560
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "e970738c-5434-4ee4-aa9b-5f95b664a513",
+              "leftValue": "={{ $json.status === 'evidence_found' && Number($json.evidence_count || 0) > 0 }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "adfcebbc-3e3b-4cc7-9d10-2e67cacbca26",
+      "name": "05 Evidence Available?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        912,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "20e85085-ed87-4ba3-bcb2-796f16b786db",
+              "name": "success",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "b43a5a20-335e-4bcd-8730-cfbd28aa5619",
+              "name": "status",
+              "value": "no_evidence_found",
+              "type": "string"
+            },
+            {
+              "id": "78b3e687-a1e0-42af-aeda-af5da41fbc27",
+              "name": "answer",
+              "value": "I could not find enough verified information in the authorised knowledge base to answer this request.",
+              "type": "string"
+            },
+            {
+              "id": "f2dec9a1-d290-4fca-b17c-7ad4520fbb7b",
+              "name": "confidence",
+              "value": 0,
+              "type": "number"
+            },
+            {
+              "id": "fdbe887a-f32f-4a6f-b6e6-abc769abf67f",
+              "name": "citations",
+              "value": "={{ [] }}",
+              "type": "array"
+            },
+            {
+              "id": "527f9258-74c7-4999-9655-49fd0f566ab9",
+              "name": "known_data_gaps",
+              "value": "={{ $json.known_data_gaps || ['No verified evidence was available.'] }}",
+              "type": "array"
+            },
+            {
+              "id": "91291222-3557-4885-8493-3656fbf8b4ae",
+              "name": "query",
+              "value": "={{ $('03 Add Agent Timestamp').first().json.query }}",
+              "type": "string"
+            },
+            {
+              "id": "cb6c87a5-6160-4eb3-9114-a53be1dd6a20",
+              "name": "agent_name",
+              "value": "={{ $('03 Add Agent Timestamp').first().json.agent_name }}",
+              "type": "string"
+            },
+            {
+              "id": "c76f0fa1-3dd3-4895-88cc-a0739f742614",
+              "name": "retrieval_event_id",
+              "value": "={{ $json.retrieval_event_id || \"\" }}",
+              "type": "string"
+            },
+            {
+              "id": "3a66f160-85d7-47ba-9cc1-6aea61efca74",
+              "name": "agent_completed_at",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "170b5c0c-0ba1-47a3-9578-14676251dae7",
+      "name": "06A Return No Evidence",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1152,
+        768
+      ]
+    },
+    {
+      "parameters": {
+        "language": "python",
+        "pythonCode": "data=_items[0][\"json\"]\nev=data.get(\"evidence\") or []; src=data.get(\"source_registry\") or []\nel=[]\nfor x in ev:\n if isinstance(x,dict): el.append(\"[\"+str(x.get(\"evidence_id\") or \"\")+\"] Source \"+str(x.get(\"source_id\") or \"\")+\" | \"+str(x.get(\"document_name\") or \"\")+\"\\n\"+str(x.get(\"page_content\") or \"\"))\nsl=[]\nfor x in src:\n if isinstance(x,dict): sl.append(str(x.get(\"source_id\") or \"\")+\": \"+str(x.get(\"document_name\") or \"\")+\" | category=\"+str(x.get(\"document_category\") or \"\")+\" | version=\"+str(x.get(\"document_version\") or \"\"))\nreturn [{\"json\":{**data,\"evidence_text\":\"\\n\\n\".join(el),\"source_text\":\"\\n\".join(sl)}}]"
+      },
+      "id": "8c54d7db-0e46-48dc-b272-0493b6512b5a",
+      "name": "06B Prepare Grounded Prompt Context",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1152,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1923239a-5ffa-470d-88a5-f22ee931db5a",
+              "name": "specialist_prompt",
+              "value": "=={{ `You are ${$('03 Add Agent Timestamp').first().json.agent_name}, acting as ${$('03 Add Agent Timestamp').first().json.agent_role}.\n\nUSER QUESTION:\n${$('03 Add Agent Timestamp').first().json.query}\n\nRESPONSE STYLE:\n${$('03 Add Agent Timestamp').first().json.response_style}\n\nVERIFIED SOURCES:\n${$json.source_text}\n\nVERIFIED EVIDENCE:\n${$json.evidence_text}\n\nSTRICT RULES:\n1. Use only the verified evidence supplied above.\n2. Do not use outside knowledge.\n3. Every material factual claim must include an inline citation such as [E1].\n4. Cite only evidence IDs present in VERIFIED EVIDENCE.\n5. List only source IDs present in VERIFIED SOURCES.\n6. Do not invent evidence IDs, source IDs, policies, facts, dates, or conclusions.\n7. When the evidence does not answer the question, explain the limitation.\n8. Put unverifiable statements in unsupported_claims.\n9. Put missing information in known_data_gaps.\n10. Set requires_human_review to true when the evidence is incomplete, contradictory, ambiguous, or insufficient.\n11. Follow the connected Structured Output Parser exactly.\n\nEvery material factual statement in answer must contain an inline evidence citation.\n\nCorrect:\n\"Clients may request a refund within 30 calendar days of the original invoice date [E4].\"\n\nIncorrect:\n\"Clients may request a refund within 30 calendar days of the original invoice date.\"\n\nThe answer field must contain at least one valid [E#] citation.\nThe used_evidence_ids array must contain every evidence ID cited in answer.\n\n` }}\n",
+              "type": "string"
+            },
+            {
+              "id": "b01d1dac-49e1-4464-b3e9-d193e634f6c4",
+              "name": "retrieval_event_id",
+              "value": "={{ $json.retrieval_event_id }}",
+              "type": "string"
+            },
+            {
+              "id": "2aeb0700-9c51-4cd9-895f-abe926f1a189",
+              "name": "evidence",
+              "value": "={{ $json.evidence }}",
+              "type": "array"
+            },
+            {
+              "id": "b20f7a1a-38a2-4bad-8991-c0cb8ed9c57a",
+              "name": "source_registry",
+              "value": "={{ $json.source_registry }}",
+              "type": "array"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "0b95fa3e-b5e1-46bd-b0c1-4475ddd68959",
+      "name": "07 Build Specialist Prompt",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1392,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=={{ $json.specialist_prompt + `\n\nOUTPUT REQUIREMENTS:\n\nReturn one valid JSON object only.\n\nUse exactly these fields:\n\n{\n  \"answer\": \"string\",\n  \"confidence\": 0.0,\n  \"used_evidence_ids\": [\"E1\"],\n  \"used_source_ids\": [\"S1\"],\n  \"unsupported_claims\": [],\n  \"known_data_gaps\": [],\n  \"requires_human_review\": false\n}\n\nRules:\n- Do not return Markdown.\n- Do not use JSON code fences.\n- Do not include text before or after the JSON object.\n- Include all seven fields.\n- confidence must be a number from 0 to 1.\n- All list fields must be JSON arrays.\n- Use empty arrays when no items exist.\n- requires_human_review must be true or false.\n- Use only evidence IDs and source IDs supplied in the prompt.\n- Do not add extra fields.` }}",
+        "messages": {
+          "messageValues": []
+        },
+        "batching": {}
+      },
+      "id": "70e2f2f3-c570-4c68-acfa-e55a3a055553",
+      "name": "08 Generate Specialist Response",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.7,
+      "position": [
+        1632,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.0-flash",
+        "options": {
+          "maxOutputTokens": 2048,
+          "temperature": 0.1
+        }
+      },
+      "id": "41c2defa-9e6c-4b16-abd8-2bbcfef68837",
+      "name": "08A Gemini Specialist Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        1680,
+        832
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "o78hvoINWXHD8mps",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      },
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "language": "pythonNative",
+        "pythonCode": "data = _items[0].get(\"json\", {})\n\nraw = data.get(\"output\")\n\nif raw is None:\n    raw = data.get(\"text\")\n\nif raw is None:\n    raw = data\n\n# Handle common n8n output wrappers.\nif isinstance(raw, dict):\n    if isinstance(raw.get(\"output\"), dict):\n        parsed = raw.get(\"output\")\n    elif isinstance(raw.get(\"text\"), dict):\n        parsed = raw.get(\"text\")\n    else:\n        parsed = raw\nelse:\n    parsed = {\n        \"answer\": str(raw or \"\").strip(),\n        \"confidence\": 0,\n        \"used_evidence_ids\": [],\n        \"used_source_ids\": [],\n        \"unsupported_claims\": [\n            \"The model response was returned as text instead of a JSON object.\"\n        ],\n        \"known_data_gaps\": [],\n        \"requires_human_review\": True\n    }\n\ndef clean_string(value):\n    if value is None:\n        return \"\"\n    return str(value).strip()\n\ndef clean_list(value):\n    if not isinstance(value, list):\n        return []\n\n    result = []\n\n    for entry in value:\n        cleaned = clean_string(entry)\n\n        if cleaned:\n            result.append(cleaned)\n\n    return result\n\ntry:\n    confidence = float(parsed.get(\"confidence\") or 0)\nexcept Exception:\n    confidence = 0.0\n\nconfidence = max(0.0, min(1.0, confidence))\n\nanswer = clean_string(parsed.get(\"answer\"))\n\nused_evidence_ids = clean_list(\n    parsed.get(\"used_evidence_ids\")\n)\n\nused_source_ids = clean_list(\n    parsed.get(\"used_source_ids\")\n)\n\nunsupported_claims = clean_list(\n    parsed.get(\"unsupported_claims\")\n)\n\nknown_data_gaps = clean_list(\n    parsed.get(\"known_data_gaps\")\n)\n\nrequires_human_review = bool(\n    parsed.get(\"requires_human_review\", False)\n)\n\nif not answer:\n    unsupported_claims.append(\n        \"The model returned an empty answer.\"\n    )\n    requires_human_review = True\n\nreturn [{\n    \"json\": {\n        \"answer\": answer,\n        \"confidence\": confidence,\n        \"used_evidence_ids\": used_evidence_ids,\n        \"used_source_ids\": used_source_ids,\n        \"unsupported_claims\": unsupported_claims,\n        \"known_data_gaps\": known_data_gaps,\n        \"requires_human_review\": requires_human_review\n    }\n}]"
+      },
+      "id": "d1ce5802-3bc3-4121-b1f9-426f34e732c5",
+      "name": "09 Parse Specialist JSON",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1888,
+        304
+      ],
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "05c57b43-2052-4fcf-ac3e-ff3786e4d186",
+              "name": "answer",
+              "value": "={{ $json.answer }}",
+              "type": "string"
+            },
+            {
+              "id": "ffbbf63b-e8ef-444f-8f1e-028c73151eb4",
+              "name": "confidence",
+              "value": "={{ $json.confidence }}",
+              "type": "number"
+            },
+            {
+              "id": "8d067eb4-c981-44d4-9886-30ffd7f977ea",
+              "name": "used_evidence_ids",
+              "value": "={{ $json.use_evidence_ids }}",
+              "type": "array"
+            },
+            {
+              "id": "38f8c21a-ca3a-4ee7-82f1-e87b155ffdfa",
+              "name": "used_source_ids",
+              "value": "={{ $json.used_source_ids }}",
+              "type": "array"
+            },
+            {
+              "id": "8ab6c4a5-f23c-4d26-8d4a-952eace5f1f3",
+              "name": "unsupported_claims",
+              "value": "={{ $json.unsupported_claims }}",
+              "type": "array"
+            },
+            {
+              "id": "edce0d63-4c62-4a37-9818-c4e7f7abb631",
+              "name": "known_data_gaps",
+              "value": "={{ $json.known_data_gaps }}",
+              "type": "array"
+            },
+            {
+              "id": "991b0ad5-21a6-4e7c-b122-8398b7ba8f9f",
+              "name": "requires_human_review",
+              "value": "={{ $json.requires_human_review }}",
+              "type": "boolean"
+            },
+            {
+              "id": "b5e4c353-f148-43cb-822c-4930f5df7d2c",
+              "name": "evidence",
+              "value": "={{ $('07 Build Specialist Prompt').first().json.evidence }}",
+              "type": "array"
+            },
+            {
+              "id": "a5396951-813f-49df-a1b9-0758c70d99e1",
+              "name": "source_registry",
+              "value": "={{ $('07 Build Specialist Prompt').first().json.source_registry }}",
+              "type": "array"
+            },
+            {
+              "id": "f5702fa5-0f5f-44ce-aed9-805e804b8099",
+              "name": "retrieval_event_id",
+              "value": "={{ $('07 Build Specialist Prompt').first().json.retrieval_event_id }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "729383cc-a3e3-44e5-92d6-7b8b3a54c467",
+      "name": "10 Attach Evidence Registry",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2144,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "language": "python",
+        "pythonCode": "d=_items[0][\"json\"]\nev=d.get(\"evidence\") or []; src=d.get(\"source_registry\") or []\nve={str(x.get(\"evidence_id\")) for x in ev if isinstance(x,dict) and x.get(\"evidence_id\")}; vs={str(x.get(\"source_id\")) for x in src if isinstance(x,dict) and x.get(\"source_id\")}\nre=[str(x) for x in (d.get(\"used_evidence_ids\") or [])]; rs=[str(x) for x in (d.get(\"used_source_ids\") or [])]\nue=[x for x in re if x in ve]; us=[x for x in rs if x in vs]; ie=[x for x in re if x not in ve]; isrc=[x for x in rs if x not in vs]\na=str(d.get(\"answer\") or \"\").strip(); cited=any((\"[\"+x+\"]\") in a for x in ue); uns=list(d.get(\"unsupported_claims\") or [])\nif ie: uns.append(\"Invalid evidence IDs: \"+\", \".join(ie))\nif isrc: uns.append(\"Invalid source IDs: \"+\", \".join(isrc))\nif a and not cited: uns.append(\"No valid evidence citation was found in the answer.\")\ng=bool(a) and bool(ue) and cited and not ie and not isrc\nreturn [{\"json\":{**d,\"used_evidence_ids\":ue,\"used_source_ids\":us,\"unsupported_claims\":uns,\"grounding_valid\":g,\"requires_human_review\":bool(d.get(\"requires_human_review\",False)) or not g}}]"
+      },
+      "id": "c3b238e6-d7b6-4d77-b5cb-166f3ce8eefc",
+      "name": "11 Verify Citations and Grounding",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2352,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "656351a7-542c-4ccf-80ec-df759438aa15",
+              "name": "query",
+              "value": "={{ $('03 Add Agent Timestamp').first().json.query }}",
+              "type": "string"
+            },
+            {
+              "id": "825a48e2-daf8-431b-9a46-59f85d5a17dc",
+              "name": "agent_name",
+              "value": "={{ $('03 Add Agent Timestamp').first().json.agent_name }}",
+              "type": "string"
+            },
+            {
+              "id": "3ae01d28-c9c5-47e1-976a-e7e014b73021",
+              "name": "agent_role",
+              "value": "={{ $('03 Add Agent Timestamp').first().json.agent_role }}",
+              "type": "string"
+            },
+            {
+              "id": "be57e9db-0dcf-43b5-9a49-0b47f6fa1b44",
+              "name": "response_style",
+              "value": "={{ $('03 Add Agent Timestamp').first().json.response_style }}",
+              "type": "string"
+            },
+            {
+              "id": "892265d8-0810-4462-8c11-e547e6323213",
+              "name": "request_id",
+              "value": "={{ $('03 Add Agent Timestamp').first().json.request_id }}",
+              "type": "string"
+            },
+            {
+              "id": "e5dba9d4-5b6b-4538-be19-8d296412cda9",
+              "name": "conversation_id",
+              "value": "={{ $('03 Add Agent Timestamp').first().json.conversation_id }}",
+              "type": "string"
+            },
+            {
+              "id": "53c91421-8c84-40e3-8ae1-6eaab4bae85b",
+              "name": "answer",
+              "value": "={{ $json.answer }}",
+              "type": "string"
+            },
+            {
+              "id": "233348fe-cde7-4100-b968-43bc2dfa05c3",
+              "name": "confidence",
+              "value": "={{ $json.confidence }}",
+              "type": "number"
+            },
+            {
+              "id": "5eab42d7-2708-4e8a-b1c4-5e1f124ee906",
+              "name": "used_evidence_ids",
+              "value": "={{ $json.used_evidence_ids }}",
+              "type": "array"
+            },
+            {
+              "id": "27c65810-1c09-425b-a87b-11f54ed85091",
+              "name": "used_source_ids",
+              "value": "={{ $json.used_source_ids }}",
+              "type": "array"
+            },
+            {
+              "id": "be13158c-6123-408b-ac6d-e74fdbcd478d",
+              "name": "unsupported_claims",
+              "value": "={{ $json.unsupported_claims }}",
+              "type": "array"
+            },
+            {
+              "id": "adeee4f1-8db0-4b0a-8315-b2d5e595d3d2",
+              "name": "known_data_gaps",
+              "value": "={{ $json.known_data_gaps }}",
+              "type": "array"
+            },
+            {
+              "id": "0214078d-aa58-47c3-98ac-f786dcd3d7c1",
+              "name": "grounding_valid",
+              "value": "={{ $json.grounding_valid }}",
+              "type": "boolean"
+            },
+            {
+              "id": "78046d5d-8a4b-4793-987f-32461a5dd167",
+              "name": "requires_human_review",
+              "value": "={{ $json.requires_human_review }}",
+              "type": "boolean"
+            },
+            {
+              "id": "5b4ca046-e024-436b-a03d-d85dd0e38898",
+              "name": "retrieval_event_id",
+              "value": "={{ $json.retrieval_event_id }}",
+              "type": "string"
+            },
+            {
+              "id": "a9def6e8-3b42-468d-8ac4-3304d6d7b089",
+              "name": "agent_started_at",
+              "value": "={{ $('03 Add Agent Timestamp').first().json.agent_started_at }}",
+              "type": "string"
+            },
+            {
+              "id": "cc15511b-fb65-48a2-9aad-1915b2885662",
+              "name": "agent_completed_at",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "23328501-1ffa-4916-ac4f-f09d99d57565",
+      "name": "12 Restore Specialist Context",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2592,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO audit.specialist_agent_events (workflow_execution_id,request_id,conversation_id,retrieval_event_id,agent_name,agent_role,query_text,response_style,answer_text,confidence,used_evidence_ids,used_source_ids,unsupported_claims,known_data_gaps,grounding_valid,requires_human_review,started_at,completed_at) VALUES ($1,$2,$3,NULLIF($4,'')::uuid,$5,$6,$7,$8,$9,$10,$11::jsonb,$12::jsonb,$13::jsonb,$14::jsonb,$15,$16,$17::timestamptz,$18::timestamptz) RETURNING specialist_event_id::text AS specialist_event_id;",
+        "options": {
+          "queryReplacement": "={{ [String($execution.id),String($json.request_id || ''),String($json.conversation_id || ''),String($json.retrieval_event_id || ''),String($json.agent_name),String($json.agent_role),String($json.query),String($json.response_style),String($json.answer),Number($json.confidence || 0),JSON.stringify($json.used_evidence_ids || []),JSON.stringify($json.used_source_ids || []),JSON.stringify($json.unsupported_claims || []),JSON.stringify($json.known_data_gaps || []),Boolean($json.grounding_valid),Boolean($json.requires_human_review),String($json.agent_started_at),String($json.agent_completed_at)] }}"
+        }
+      },
+      "id": "a0a0e2e4-3a78-4859-896d-96d255f03e9f",
+      "name": "13 Record Specialist Agent Audit",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        2832,
+        480
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "53aRDZcENaiCtRwT",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "id": "40582228-018d-4aa2-a643-383402525255",
+      "name": "14 Merge Specialist Response and Audit",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        3072,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "60506b13-f2c2-4177-b556-42c01dd0a5ee",
+              "name": "success",
+              "value": "={{ $('12 Restore Specialist Context').first().json.grounding_valid }}",
+              "type": "boolean"
+            },
+            {
+              "id": "c1497662-fb16-4efc-ab9b-0e5bd8cd0500",
+              "name": "status",
+              "value": "={{ $('12 Restore Specialist Context').first().json.grounding_valid ? 'grounded_response' : 'review_required' }}",
+              "type": "string"
+            },
+            {
+              "id": "2c788490-e9e2-473f-a2ce-85dfaaf8f9ad",
+              "name": "answer",
+              "value": "={{ $('12 Restore Specialist Context').first().json.answer }}",
+              "type": "string"
+            },
+            {
+              "id": "494b8432-d7f4-472f-9242-54b37080d445",
+              "name": "confidence",
+              "value": "={{ $('12 Restore Specialist Context').first().json.confidence }}",
+              "type": "number"
+            },
+            {
+              "id": "df7442ac-a898-455b-b9e7-3d385dd5771e",
+              "name": "used_evidence_ids",
+              "value": "={{ $('12 Restore Specialist Context').first().json.used_evidence_ids }}",
+              "type": "array"
+            },
+            {
+              "id": "7c284626-166d-4c9e-9acc-cc31c0f51308",
+              "name": "used_source_ids",
+              "value": "={{ $('12 Restore Specialist Context').first().json.used_source_ids }}",
+              "type": "array"
+            },
+            {
+              "id": "fcce7cab-4534-48d2-b754-e9a457b0c72b",
+              "name": "unsupported_claims",
+              "value": "={{ $('12 Restore Specialist Context').first().json.unsupported_claims }}",
+              "type": "array"
+            },
+            {
+              "id": "c7217b9d-f0a7-4fb9-bc1d-98025e245565",
+              "name": "known_data_gaps",
+              "value": "={{ $('12 Restore Specialist Context').first().json.known_data_gaps }}",
+              "type": "array"
+            },
+            {
+              "id": "13c4305c-e3d4-4f28-b9e2-fe939ad92b52",
+              "name": "grounding_valid",
+              "value": "={{ $('12 Restore Specialist Context').first().json.grounding_valid }}",
+              "type": "boolean"
+            },
+            {
+              "id": "1445c650-6a73-4be6-9b0d-b4c122fb13c6",
+              "name": "requires_human_review",
+              "value": "={{ $('12 Restore Specialist Context').first().json.requires_human_review }}",
+              "type": "boolean"
+            },
+            {
+              "id": "22ec68bf-ab9b-496e-9bb0-8b3a00320866",
+              "name": "request_id",
+              "value": "={{ $('12 Restore Specialist Context').first().json.request_id }}",
+              "type": "string"
+            },
+            {
+              "id": "d2e609e7-4e53-4216-88a1-37eb5ae4395b",
+              "name": "conversation_id",
+              "value": "={{ $('12 Restore Specialist Context').first().json.conversation_id }}",
+              "type": "string"
+            },
+            {
+              "id": "3e545b1b-50c2-457c-9575-7e797b8c78f4",
+              "name": "retrieval_event_id",
+              "value": "={{ $('12 Restore Specialist Context').first().json.retrieval_event_id }}",
+              "type": "string"
+            },
+            {
+              "id": "54123fa9-beff-4db5-86f6-6316d73f8f73",
+              "name": "agent_name",
+              "value": "={{ $('12 Restore Specialist Context').first().json.agent_name }}",
+              "type": "string"
+            },
+            {
+              "id": "dc0a1105-2eff-4b79-a85f-e9aaa8bf51f0",
+              "name": "agent_role",
+              "value": "={{ $('12 Restore Specialist Context').first().json.agent_role }}",
+              "type": "string"
+            },
+            {
+              "id": "4c83e6a8-4586-4195-9a3a-9f90960b1f0a",
+              "name": "specialist_event_id",
+              "value": "={{ $json.specialist_event_id }}",
+              "type": "string"
+            },
+            {
+              "id": "a1ee0993-2b4c-4eb7-a84e-0e9b11a5f96e",
+              "name": "completed_at",
+              "value": "={{ $('12 Restore Specialist Context').first().json.agent_completed_at }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "156784f9-fb5f-4bcd-973e-7491c362be2e",
+      "name": "15 Return Specialist Response",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3312,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Specialist Agent — Fresh Overhaul\n\n1. Select the Knowledge Retrieval workflow in Node 04.\n2. Select Gemini credentials in Node 08A.\n3. Select Postgres credentials in Node 13.\n4. No-evidence requests stop before Gemini.\n5. Node 11 rejects invented evidence IDs and answers without valid [E#] citations.",
+        "height": 280,
+        "width": 560
+      },
+      "id": "7b8162c8-95d2-43e7-ba29-c1c0903baa08",
+      "name": "IMPORTANT — Configure After Import",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"answer\": {\n      \"type\": \"string\",\n      \"description\": \"A grounded response to the user's question using only the supplied evidence. Material factual claims must include inline evidence citations such as [E1].\"\n    },\n    \"confidence\": {\n      \"type\": \"number\",\n      \"description\": \"Confidence in the response from 0 to 1.\",\n      \"minimum\": 0,\n      \"maximum\": 1\n    },\n    \"used_evidence_ids\": {\n      \"type\": \"array\",\n      \"description\": \"Evidence IDs actually used in the answer, such as E1 and E2.\",\n      \"items\": {\n        \"type\": \"string\",\n        \"pattern\": \"^E[0-9]+$\"\n      }\n    },\n    \"used_source_ids\": {\n      \"type\": \"array\",\n      \"description\": \"Source IDs actually used in the answer, such as S1 and S2.\",\n      \"items\": {\n        \"type\": \"string\",\n        \"pattern\": \"^S[0-9]+$\"\n      }\n    },\n    \"unsupported_claims\": {\n      \"type\": \"array\",\n      \"description\": \"Claims that could not be verified from the supplied evidence.\",\n      \"items\": {\n        \"type\": \"string\"\n      }\n    },\n    \"known_data_gaps\": {\n      \"type\": \"array\",\n      \"description\": \"Important missing information or limitations in the supplied evidence.\",\n      \"items\": {\n        \"type\": \"string\"\n      }\n    },\n    \"requires_human_review\": {\n      \"type\": \"boolean\",\n      \"description\": \"Whether the response should be reviewed by a human because of uncertainty, missing evidence, ambiguity, or risk.\"\n    }\n  },\n  \"required\": [\n    \"answer\",\n    \"confidence\",\n    \"used_evidence_ids\",\n    \"used_source_ids\",\n    \"unsupported_claims\",\n    \"known_data_gaps\",\n    \"requires_human_review\"\n  ],\n  \"additionalProperties\": false\n}"
+      },
+      "id": "165034f7-77f6-46c3-b593-acd5a5469a83",
+      "name": "08B Structured Response Parser",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.2,
+      "position": [
+        1808,
+        816
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4.1-mini",
+          "mode": "list",
+          "cachedResultName": "gpt-4.1-mini"
+        },
+        "builtInTools": {},
+        "options": {
+          "temperature": 0
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        1552,
+        688
+      ],
+      "id": "c9204370-cf49-455e-b3cd-55be50f349c6",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": "sZX5JS7JqYXatjIv",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "0cb462c4-ba54-4497-bea0-b7b8b1add369",
+              "name": "answer",
+              "value": "={{ JSON.parse($json.output || $json.text).answer }}",
+              "type": "string"
+            },
+            {
+              "id": "a2306540-147e-46a8-963d-4aafbb16f17f",
+              "name": "confidence",
+              "value": "={{ Number(JSON.parse($json.output || $json.text).confidence || 0) }}",
+              "type": "string"
+            },
+            {
+              "id": "a3273b14-276a-4145-8150-8ba6a92af96b",
+              "name": "use_evidence_ids",
+              "value": "={{ JSON.parse($json.output || $json.text).used_evidence_ids || [] }}",
+              "type": "string"
+            },
+            {
+              "id": "4a548b4b-c075-4a21-b7fe-ab7e7af4d170",
+              "name": "used_source_ids",
+              "value": "={{ JSON.parse($json.output || $json.text).used_source_ids || [] }}",
+              "type": "string"
+            },
+            {
+              "id": "8e5a874c-6d6d-4d32-bbb1-ef34116ae8e2",
+              "name": "unsupported_claims",
+              "value": "={{ JSON.parse($json.output || $json.text).unsupported_claims || [] }}",
+              "type": "string"
+            },
+            {
+              "id": "e5c73558-a56d-4853-9378-ed233df67f96",
+              "name": "known_data_gaps",
+              "value": "={{ JSON.parse($json.output || $json.text).known_data_gaps || [] }}",
+              "type": "string"
+            },
+            {
+              "id": "a1fe9b29-50c3-4745-b5e9-34cc1d3d578a",
+              "name": "requires_human_review",
+              "value": "={{ Boolean(JSON.parse($json.output || $json.text).requires_human_review) }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1952,
+        480
+      ],
+      "id": "a26374fd-94d8-4490-bc4d-17ca3ce8bc75",
+      "name": "09 Parse Specialist JSON1"
+    }
+  ],
+  "pinData": {
+    "01 Specialist Agent Input": [
+      {
+        "json": {
+          "query": "What is the refund period?",
+          "agent_name": "Policy Specialist",
+          "agent_role": "Answer policy questions from approved evidence.",
+          "access_level": "internal",
+          "document_category": "policies",
+          "top_k": 8,
+          "minimum_score": 0,
+          "conversation_id": "labels-test-001",
+          "request_id": "labels-test-001",
+          "response_style": "concise",
+          "verification_started_at": "2026-08-05T12:14:38.511+01:00"
+        }
+      }
+    ]
+  },
+  "connections": {
+    "01 Specialist Agent Input": {
+      "main": [
+        [
+          {
+            "node": "02 Validate Specialist Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "02 Validate Specialist Request": {
+      "main": [
+        [
+          {
+            "node": "03 Add Agent Timestamp",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "03 Add Agent Timestamp": {
+      "main": [
+        [
+          {
+            "node": "04 Call Knowledge Retrieval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "04 Call Knowledge Retrieval": {
+      "main": [
+        [
+          {
+            "node": "05 Evidence Available?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "05 Evidence Available?": {
+      "main": [
+        [
+          {
+            "node": "06B Prepare Grounded Prompt Context",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "06A Return No Evidence",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "06B Prepare Grounded Prompt Context": {
+      "main": [
+        [
+          {
+            "node": "07 Build Specialist Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "07 Build Specialist Prompt": {
+      "main": [
+        [
+          {
+            "node": "08 Generate Specialist Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "08 Generate Specialist Response": {
+      "main": [
+        [
+          {
+            "node": "09 Parse Specialist JSON1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "09 Parse Specialist JSON": {
+      "main": [
+        []
+      ]
+    },
+    "10 Attach Evidence Registry": {
+      "main": [
+        [
+          {
+            "node": "11 Verify Citations and Grounding",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "11 Verify Citations and Grounding": {
+      "main": [
+        [
+          {
+            "node": "12 Restore Specialist Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "12 Restore Specialist Context": {
+      "main": [
+        [
+          {
+            "node": "13 Record Specialist Agent Audit",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "14 Merge Specialist Response and Audit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "13 Record Specialist Agent Audit": {
+      "main": [
+        [
+          {
+            "node": "14 Merge Specialist Response and Audit",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "14 Merge Specialist Response and Audit": {
+      "main": [
+        [
+          {
+            "node": "15 Return Specialist Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "08A Gemini Specialist Model": {
+      "ai_languageModel": [
+        []
+      ]
+    },
+    "08B Structured Response Parser": {
+      "ai_outputParser": [
+        []
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "08 Generate Specialist Response",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "09 Parse Specialist JSON1": {
+      "main": [
+        [
+          {
+            "node": "10 Attach Evidence Registry",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "6167d069-7bc1-47e6-bdb5-acae23f6ec68",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "eff66c94d0ff0939f7e18d28ae839efbb431bd10e25f5dc561ade42030466155"
+  },
+  "nodeGroups": [],
+  "id": "h1xFXhvmDJE5bANX",
+  "tags": []
+}

@@ -1,0 +1,32 @@
+-- REFERENCE ONLY: SQL snippets for n8n workflow nodes
+-- Do not run the entire file as a migration. Copy the relevant statements into
+-- workflow Postgres nodes that previously referenced knowledge.vector_documents.
+
+-- Delete previous vectors for one document:
+-- DELETE FROM public.vector_documents
+-- WHERE COALESCE(
+--     metadata ->> 'document_id',
+--     metadata #>> '{metadata,document_id}'
+-- ) = $1;
+
+-- Verify insertion for one document:
+-- SELECT
+--     COUNT(*) AS vector_count,
+--     MIN(vector_dims(embedding)) AS minimum_dimensions,
+--     MAX(vector_dims(embedding)) AS maximum_dimensions
+-- FROM public.vector_documents
+-- WHERE COALESCE(
+--     metadata ->> 'document_id',
+--     metadata #>> '{metadata,document_id}'
+-- ) = $1;
+
+-- System-wide vector health:
+-- SELECT
+--     COUNT(*) AS total_vectors,
+--     COUNT(DISTINCT COALESCE(
+--         metadata ->> 'document_id',
+--         metadata #>> '{metadata,document_id}'
+--     )) AS indexed_documents,
+--     MIN(vector_dims(embedding)) AS minimum_dimensions,
+--     MAX(vector_dims(embedding)) AS maximum_dimensions
+-- FROM public.vector_documents;

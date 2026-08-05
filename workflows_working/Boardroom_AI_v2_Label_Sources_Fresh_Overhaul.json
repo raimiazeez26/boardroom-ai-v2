@@ -1,0 +1,1303 @@
+{
+  "name": "Boardroom AI v2 \u2014 Label Sources \u2014 Fresh Overhaul",
+  "nodes": [
+    {
+      "id": "212fd541-b21a-489d-a8fb-d8cbc099b1d5",
+      "name": "01 Source Labelling Input",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -1700,
+        0
+      ],
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "query"
+            },
+            {
+              "name": "agent_name"
+            },
+            {
+              "name": "agent_role"
+            },
+            {
+              "name": "access_level"
+            },
+            {
+              "name": "document_category"
+            },
+            {
+              "name": "top_k"
+            },
+            {
+              "name": "minimum_score"
+            },
+            {
+              "name": "conversation_id"
+            },
+            {
+              "name": "request_id"
+            },
+            {
+              "name": "response_style"
+            },
+            {
+              "name": "citation_style"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "5462a856-27c2-4259-a14d-5b5feef0bcc6",
+      "name": "02 Validate Source Labelling Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1480,
+        0
+      ],
+      "parameters": {
+        "language": "python",
+        "pythonCode": "data = _items[0][\"json\"]\n\ndef clean(v):\n    if v is None:\n        return \"\"\n    return str(v).strip()\n\nquery = clean(data.get(\"query\"))\nif not query:\n    raise ValueError(\"query is required\")\n\ntry:\n    top_k = int(data.get(\"top_k\") or 8)\nexcept Exception:\n    top_k = 8\ntop_k = max(1, min(top_k, 20))\n\ntry:\n    minimum_score = float(data.get(\"minimum_score\") or 0)\nexcept Exception:\n    minimum_score = 0.0\nminimum_score = max(0.0, min(minimum_score, 1.0))\n\naccess_level = clean(data.get(\"access_level\")).lower() or \"internal\"\nif access_level not in {\"public\",\"internal\",\"confidential\",\"restricted\"}:\n    raise ValueError(\"Invalid access_level: \" + access_level)\n\nresponse_style = clean(data.get(\"response_style\")).lower() or \"concise\"\nif response_style not in {\"concise\",\"detailed\",\"executive\",\"technical\"}:\n    response_style = \"concise\"\n\ncitation_style = clean(data.get(\"citation_style\")).lower() or \"inline_and_sources\"\nif citation_style not in {\"inline_and_sources\",\"sources_only\",\"footnote\"}:\n    citation_style = \"inline_and_sources\"\n\nreturn [{\"json\": {\n    \"query\": query,\n    \"agent_name\": clean(data.get(\"agent_name\")) or \"Boardroom Specialist\",\n    \"agent_role\": clean(data.get(\"agent_role\")) or \"Internal knowledge specialist\",\n    \"access_level\": access_level,\n    \"document_category\": clean(data.get(\"document_category\")).lower(),\n    \"top_k\": top_k,\n    \"minimum_score\": minimum_score,\n    \"conversation_id\": clean(data.get(\"conversation_id\")),\n    \"request_id\": clean(data.get(\"request_id\")),\n    \"response_style\": response_style,\n    \"citation_style\": citation_style\n}}]",
+        "mode": "runOnceForAllItems"
+      }
+    },
+    {
+      "id": "37447e91-5d1f-4181-b0c9-c71cf1a8e1c4",
+      "name": "03 Add Labelling Timestamp",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -1260,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a6d700ce-de2a-4d11-b600-bf796f24a605",
+              "name": "query",
+              "value": "={{ $json.query }}",
+              "type": "string"
+            },
+            {
+              "id": "540e16e7-4b7f-4df8-bbf6-4f0d2f892b90",
+              "name": "agent_name",
+              "value": "={{ $json.agent_name }}",
+              "type": "string"
+            },
+            {
+              "id": "46721cf3-feeb-44d1-b846-a30d8b6c9097",
+              "name": "agent_role",
+              "value": "={{ $json.agent_role }}",
+              "type": "string"
+            },
+            {
+              "id": "4973cb8c-a471-4f0c-89f1-f81416e6f586",
+              "name": "access_level",
+              "value": "={{ $json.access_level }}",
+              "type": "string"
+            },
+            {
+              "id": "c1d9e247-fd32-4eb9-be10-1aa1ff2776a2",
+              "name": "document_category",
+              "value": "={{ $json.document_category }}",
+              "type": "string"
+            },
+            {
+              "id": "4c1198bc-997d-4fbd-b201-f9b2592a5301",
+              "name": "top_k",
+              "value": "={{ $json.top_k }}",
+              "type": "number"
+            },
+            {
+              "id": "3008b6b0-fdd4-401a-9797-33381b7704f1",
+              "name": "minimum_score",
+              "value": "={{ $json.minimum_score }}",
+              "type": "number"
+            },
+            {
+              "id": "b6ee8cf2-6182-45b3-b5d7-70b4d44f7a0e",
+              "name": "conversation_id",
+              "value": "={{ $json.conversation_id }}",
+              "type": "string"
+            },
+            {
+              "id": "1e0bb30d-22b7-441c-b44b-fa10d92e7c89",
+              "name": "request_id",
+              "value": "={{ $json.request_id }}",
+              "type": "string"
+            },
+            {
+              "id": "6061d05f-17b7-4fd6-a668-8a44ff9763fa",
+              "name": "response_style",
+              "value": "={{ $json.response_style }}",
+              "type": "string"
+            },
+            {
+              "id": "0c02abc3-c079-4571-820d-30430ae743f4",
+              "name": "citation_style",
+              "value": "={{ $json.citation_style }}",
+              "type": "string"
+            },
+            {
+              "id": "6d84a76a-a308-4e09-8586-5a3479e6eb25",
+              "name": "labelling_started_at",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "dfaff2ef-c36b-4ee3-ba18-200f7fe4cf11",
+      "name": "04 Call Evidence Verification",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        -1020,
+        -120
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "",
+          "mode": "list",
+          "cachedResultName": "Boardroom AI v2 \u2014 Evidence Verification \u2014 Fresh Overhaul"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "query": "={{ $json.query }}",
+            "agent_name": "={{ $json.agent_name }}",
+            "agent_role": "={{ $json.agent_role }}",
+            "access_level": "={{ $json.access_level }}",
+            "document_category": "={{ $json.document_category }}",
+            "top_k": "={{ String($json.top_k) }}",
+            "minimum_score": "={{ String($json.minimum_score) }}",
+            "conversation_id": "={{ $json.conversation_id }}",
+            "request_id": "={{ $json.request_id }}",
+            "response_style": "={{ $json.response_style }}"
+          },
+          "schema": [
+            {
+              "id": "query",
+              "displayName": "query",
+              "type": "string"
+            },
+            {
+              "id": "agent_name",
+              "displayName": "agent_name",
+              "type": "string"
+            },
+            {
+              "id": "agent_role",
+              "displayName": "agent_role",
+              "type": "string"
+            },
+            {
+              "id": "access_level",
+              "displayName": "access_level",
+              "type": "string"
+            },
+            {
+              "id": "document_category",
+              "displayName": "document_category",
+              "type": "string"
+            },
+            {
+              "id": "top_k",
+              "displayName": "top_k",
+              "type": "string"
+            },
+            {
+              "id": "minimum_score",
+              "displayName": "minimum_score",
+              "type": "string"
+            },
+            {
+              "id": "conversation_id",
+              "displayName": "conversation_id",
+              "type": "string"
+            },
+            {
+              "id": "request_id",
+              "displayName": "request_id",
+              "type": "string"
+            },
+            {
+              "id": "response_style",
+              "displayName": "response_style",
+              "type": "string"
+            }
+          ],
+          "matchingColumns": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "771e6a9f-5ea8-43f5-934b-fd2d86e27632",
+      "name": "05 Verified Answer Approved?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -780,
+        -120
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "2d317aae-924c-40d8-befe-9bbf20c8fa94",
+              "leftValue": "={{ ['approved','approved_with_corrections'].includes($json.status) && Boolean($json.answer) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "05647120-9fa3-4d7c-883a-71cd91c071ab",
+      "name": "06A Return Unapproved Answer",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -540,
+        180
+      ],
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c61fd7e3-3bd8-4f38-b9a1-09a2ae98332f",
+              "name": "success",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "7e98bce3-7200-4cd5-b1ef-22a03dc259ce",
+              "name": "status",
+              "value": "={{ $json.status || 'verification_failed' }}",
+              "type": "string"
+            },
+            {
+              "id": "c1bd87f0-374a-407c-b795-24ba6018fdb0",
+              "name": "answer",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "a3c834f2-8055-45fe-bcee-3a969c723a54",
+              "name": "reason",
+              "value": "The answer did not pass evidence verification and cannot be source-labelled.",
+              "type": "string"
+            },
+            {
+              "id": "00d2b045-536a-4134-88a1-ff2d8174fcc0",
+              "name": "requires_human_review",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "337cf890-2c48-44a0-9cbe-c43464600f79",
+              "name": "verification_event_id",
+              "value": "={{ $json.verification_event_id || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "e6518fd9-c20f-4d84-bf35-7ef1fcae4309",
+              "name": "completed_at",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "f301da5a-1a08-41f7-aacd-2c05e74cf19a",
+      "name": "06B Preserve Verified Answer",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -540,
+        -160
+      ],
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f0709ecc-d52c-4648-95ef-eb5306590579",
+              "name": "verified_status",
+              "value": "={{ $json.status }}",
+              "type": "string"
+            },
+            {
+              "id": "138e8ba7-c66d-4948-87f4-4c1272ac8393",
+              "name": "verified_answer",
+              "value": "={{ $json.answer }}",
+              "type": "string"
+            },
+            {
+              "id": "527932ef-dcb1-48c3-a13a-6e1e5d4b0295",
+              "name": "original_answer",
+              "value": "={{ $json.original_answer || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "f150b2f8-0b6e-4be1-8fb2-ee1ef2a96085",
+              "name": "verification_score",
+              "value": "={{ Number($json.verification_score || 0) }}",
+              "type": "number"
+            },
+            {
+              "id": "b8772fa4-268e-41ed-a7e0-1beb1dbb0926",
+              "name": "claim_checks",
+              "value": "={{ $json.claim_checks || [] }}",
+              "type": "array"
+            },
+            {
+              "id": "a1202b14-57f5-419b-b9a2-79cb8bb86171",
+              "name": "invalid_citations",
+              "value": "={{ $json.invalid_citations || [] }}",
+              "type": "array"
+            },
+            {
+              "id": "311ffab3-d533-475b-ade6-5d7766a8557b",
+              "name": "unsupported_claims",
+              "value": "={{ $json.unsupported_claims || [] }}",
+              "type": "array"
+            },
+            {
+              "id": "31f36c09-ed2b-436c-856e-709de9e71da8",
+              "name": "contradictions",
+              "value": "={{ $json.contradictions || [] }}",
+              "type": "array"
+            },
+            {
+              "id": "8066bc36-06dd-4704-898a-c0c635661097",
+              "name": "known_data_gaps",
+              "value": "={{ $json.known_data_gaps || [] }}",
+              "type": "array"
+            },
+            {
+              "id": "85fe69d9-988f-47ca-bd41-83eccc053d23",
+              "name": "requires_human_review",
+              "value": "={{ Boolean($json.requires_human_review) }}",
+              "type": "boolean"
+            },
+            {
+              "id": "61b5da4a-385d-423c-a970-1d3adacd7c05",
+              "name": "retrieval_event_id",
+              "value": "={{ $json.retrieval_event_id || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "7f3add29-4cc2-4fb8-b014-5e86616e604e",
+              "name": "specialist_event_id",
+              "value": "={{ $json.specialist_event_id || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "3a6ae4f9-7432-4dc8-81d9-d42379c6ff1d",
+              "name": "verification_retrieval_event_id",
+              "value": "={{ $json.verification_retrieval_event_id || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "e124f12c-8469-441e-8743-e21bdd85e22b",
+              "name": "verification_event_id",
+              "value": "={{ $json.verification_event_id || '' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "52f44573-1bcf-41c7-aca9-41a49489210d",
+      "name": "07 Retrieve Sources for Labelling",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        -300,
+        -160
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "",
+          "mode": "list",
+          "cachedResultName": "Boardroom AI v2 \u2014 Knowledge Retrieval \u2014 Fresh Overhaul"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "query": "={{ $('03 Add Labelling Timestamp').first().json.query }}",
+            "access_level": "={{ $('03 Add Labelling Timestamp').first().json.access_level }}",
+            "document_category": "={{ $('03 Add Labelling Timestamp').first().json.document_category }}",
+            "top_k": "={{ String($('03 Add Labelling Timestamp').first().json.top_k) }}",
+            "minimum_score": "={{ String($('03 Add Labelling Timestamp').first().json.minimum_score) }}",
+            "conversation_id": "={{ $('03 Add Labelling Timestamp').first().json.conversation_id }}",
+            "request_id": "={{ $('03 Add Labelling Timestamp').first().json.request_id + '-labels' }}"
+          },
+          "schema": [
+            {
+              "id": "query",
+              "displayName": "query",
+              "type": "string"
+            },
+            {
+              "id": "access_level",
+              "displayName": "access_level",
+              "type": "string"
+            },
+            {
+              "id": "document_category",
+              "displayName": "document_category",
+              "type": "string"
+            },
+            {
+              "id": "top_k",
+              "displayName": "top_k",
+              "type": "string"
+            },
+            {
+              "id": "minimum_score",
+              "displayName": "minimum_score",
+              "type": "string"
+            },
+            {
+              "id": "conversation_id",
+              "displayName": "conversation_id",
+              "type": "string"
+            },
+            {
+              "id": "request_id",
+              "displayName": "request_id",
+              "type": "string"
+            }
+          ],
+          "matchingColumns": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "c25717c0-3af8-4831-9811-90739240e001",
+      "name": "08 Source Registry Available?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -60,
+        -160
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "1cad6758-d1bf-46dd-92ed-9a0e2997290b",
+              "leftValue": "={{ $json.status === 'evidence_found' && Number($json.source_count || 0) > 0 }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "b742d834-93d9-4c6f-875a-56fa0bc1bfed",
+      "name": "09A Return Source Registry Failure",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        180,
+        100
+      ],
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d9adea08-1139-4215-89b4-fcf6eca551d8",
+              "name": "success",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "3f41cdd8-fc9f-4deb-a57e-5dc4868067ae",
+              "name": "status",
+              "value": "source_registry_unavailable",
+              "type": "string"
+            },
+            {
+              "id": "32823886-4cbe-435f-8d40-150261a97a6e",
+              "name": "answer",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "6057e7be-09a6-4aa0-8d16-3208f5b8038f",
+              "name": "verified_answer",
+              "value": "={{ $('06B Preserve Verified Answer').first().json.verified_answer }}",
+              "type": "string"
+            },
+            {
+              "id": "e5a4b81e-7698-4e85-bbc4-d6c5da3b65dd",
+              "name": "reason",
+              "value": "The verified answer could not be mapped to an active source registry.",
+              "type": "string"
+            },
+            {
+              "id": "e717db06-f7ea-4e57-a5ad-b3f65cdb91fa",
+              "name": "requires_human_review",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "2d8ec9e0-09a2-4774-a061-aac998f3b651",
+              "name": "completed_at",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "feada50a-25cd-498d-97e0-80bda7664dd7",
+      "name": "09B Attach Verified Answer and Sources",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        180,
+        -180
+      ],
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f891e591-06ed-406a-af19-1723adca513c",
+              "name": "verified_answer",
+              "value": "={{ $('06B Preserve Verified Answer').first().json.verified_answer }}",
+              "type": "string"
+            },
+            {
+              "id": "9e1abbcc-e3be-44f2-aeea-03476020f288",
+              "name": "verification_score",
+              "value": "={{ $('06B Preserve Verified Answer').first().json.verification_score }}",
+              "type": "number"
+            },
+            {
+              "id": "268e3877-c785-4423-918d-65d5c6146baf",
+              "name": "claim_checks",
+              "value": "={{ $('06B Preserve Verified Answer').first().json.claim_checks }}",
+              "type": "array"
+            },
+            {
+              "id": "86667146-7832-4c77-b593-bc6a4b39c072",
+              "name": "retrieval_event_id",
+              "value": "={{ $('06B Preserve Verified Answer').first().json.retrieval_event_id }}",
+              "type": "string"
+            },
+            {
+              "id": "1df8773b-3c7d-4ec9-b4de-b8280cb4155b",
+              "name": "specialist_event_id",
+              "value": "={{ $('06B Preserve Verified Answer').first().json.specialist_event_id }}",
+              "type": "string"
+            },
+            {
+              "id": "f2784039-7cb7-49e6-b22c-a4db43044fd7",
+              "name": "verification_event_id",
+              "value": "={{ $('06B Preserve Verified Answer').first().json.verification_event_id }}",
+              "type": "string"
+            },
+            {
+              "id": "a77107ae-8150-4007-9067-ee342860e21a",
+              "name": "labelling_retrieval_event_id",
+              "value": "={{ $json.retrieval_event_id }}",
+              "type": "string"
+            },
+            {
+              "id": "6dcc45ce-a2fd-4e99-ae2a-ab4ec9193e5d",
+              "name": "evidence",
+              "value": "={{ $json.evidence || [] }}",
+              "type": "array"
+            },
+            {
+              "id": "c447827d-8290-4f46-a423-52d4635e2d3f",
+              "name": "source_registry",
+              "value": "={{ $json.source_registry || [] }}",
+              "type": "array"
+            },
+            {
+              "id": "41cdc378-bae7-4518-a7ba-ff155cf34a80",
+              "name": "citation_style",
+              "value": "={{ $('03 Add Labelling Timestamp').first().json.citation_style }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "bf7c8fd0-bd4c-47f3-a53f-9eb321e67d06",
+      "name": "10 Resolve and Label Sources",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        420,
+        -180
+      ],
+      "parameters": {
+        "language": "python",
+        "pythonCode": "data = _items[0][\"json\"]\n\nanswer = str(data.get(\"verified_answer\") or \"\").strip()\nevidence = data.get(\"evidence\") or []\nsources = data.get(\"source_registry\") or []\ncitation_style = str(data.get(\"citation_style\") or \"inline_and_sources\")\n\nsource_by_id = {}\nfor s in sources:\n    if isinstance(s, dict) and s.get(\"source_id\"):\n        source_by_id[str(s.get(\"source_id\"))] = s\n\nevidence_by_id = {}\nfor e in evidence:\n    if isinstance(e, dict) and e.get(\"evidence_id\"):\n        evidence_by_id[str(e.get(\"evidence_id\"))] = e\n\n# Extract [E#] tokens without imports.\ncitation_ids = []\ni = 0\nwhile i < len(answer):\n    if answer[i:i+2] == \"[E\":\n        end = answer.find(\"]\", i)\n        if end != -1:\n            token = answer[i+1:end]\n            if token.startswith(\"E\") and token[1:].isdigit():\n                if token not in citation_ids:\n                    citation_ids.append(token)\n            i = end\n    i += 1\n\nresolved = []\nunresolved = []\nused_source_ids = []\n\nfor eid in citation_ids:\n    e = evidence_by_id.get(eid)\n    if not e:\n        unresolved.append(eid)\n        continue\n    sid = str(e.get(\"source_id\") or \"\")\n    src = source_by_id.get(sid)\n    if not sid or not src:\n        unresolved.append(eid)\n        continue\n    if sid not in used_source_ids:\n        used_source_ids.append(sid)\n    resolved.append({\n        \"evidence_id\": eid,\n        \"source_id\": sid,\n        \"document_id\": str(e.get(\"document_id\") or src.get(\"document_id\") or \"\"),\n        \"document_name\": str(e.get(\"document_name\") or src.get(\"document_name\") or \"\"),\n        \"document_category\": str(e.get(\"document_category\") or src.get(\"document_category\") or \"\"),\n        \"document_version\": str(e.get(\"document_version\") or src.get(\"document_version\") or \"\"),\n        \"source_uri\": str(e.get(\"source_uri\") or src.get(\"source_uri\") or \"\"),\n        \"retrieval_score\": e.get(\"retrieval_score\")\n    })\n\n# Build readable source labels.\nsource_list = []\nfor number, sid in enumerate(used_source_ids, start=1):\n    src = source_by_id[sid]\n    source_list.append({\n        \"label\": \"Source \" + str(number),\n        \"source_id\": sid,\n        \"document_id\": str(src.get(\"document_id\") or \"\"),\n        \"document_name\": str(src.get(\"document_name\") or \"\"),\n        \"document_category\": str(src.get(\"document_category\") or \"\"),\n        \"access_level\": str(src.get(\"access_level\") or \"\"),\n        \"document_version\": str(src.get(\"document_version\") or \"\"),\n        \"source_uri\": str(src.get(\"source_uri\") or \"\"),\n        \"checksum\": str(src.get(\"checksum\") or \"\")\n    })\n\nsource_number = {}\nfor item in source_list:\n    source_number[item[\"source_id\"]] = item[\"label\"].replace(\"Source \", \"\")\n\nlabelled_answer = answer\n\nif citation_style == \"footnote\":\n    for r in resolved:\n        eid = r[\"evidence_id\"]\n        num = source_number.get(r[\"source_id\"], \"\")\n        labelled_answer = labelled_answer.replace(\"[\" + eid + \"]\", \"[\" + num + \"]\")\nelif citation_style == \"sources_only\":\n    # Remove only known, resolved evidence citations.\n    for r in resolved:\n        labelled_answer = labelled_answer.replace(\"[\" + r[\"evidence_id\"] + \"]\", \"\")\n    labelled_answer = \" \".join(labelled_answer.split())\nelse:\n    # Preserve evidence ID and add source number.\n    for r in resolved:\n        eid = r[\"evidence_id\"]\n        num = source_number.get(r[\"source_id\"], \"\")\n        labelled_answer = labelled_answer.replace(\n            \"[\" + eid + \"]\",\n            \"[\" + eid + \"; Source \" + num + \"]\"\n        )\n\nsource_text_lines = []\nfor item in source_list:\n    line = (\n        item[\"label\"] + \": \"\n        + item[\"document_name\"]\n        + \" (category: \" + item[\"document_category\"]\n        + \", version: \" + item[\"document_version\"] + \")\"\n    )\n    if item[\"source_uri\"]:\n        line += \" \u2014 \" + item[\"source_uri\"]\n    source_text_lines.append(line)\n\nif source_text_lines:\n    final_answer = labelled_answer + \"\\n\\nSources:\\n\" + \"\\n\".join(source_text_lines)\nelse:\n    final_answer = labelled_answer\n\nsuccess = bool(answer) and len(citation_ids) > 0 and not unresolved and len(source_list) > 0\n\nreturn [{\"json\": {\n    **data,\n    \"success\": success,\n    \"status\": \"sources_labelled\" if success else \"source_resolution_failed\",\n    \"answer\": final_answer if success else \"\",\n    \"labelled_answer\": labelled_answer,\n    \"source_text\": \"\\n\".join(source_text_lines),\n    \"citation_ids\": citation_ids,\n    \"resolved_citations\": resolved,\n    \"unresolved_citations\": unresolved,\n    \"used_source_ids\": used_source_ids,\n    \"sources\": source_list,\n    \"source_count\": len(source_list),\n    \"citation_count\": len(citation_ids),\n    \"requires_human_review\": not success\n}}]",
+        "mode": "runOnceForAllItems"
+      }
+    },
+    {
+      "id": "da95b24e-2b7d-42d5-a92f-a97dc9b2f122",
+      "name": "11 All Citations Resolved?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        660,
+        -180
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "d837144d-0098-4935-b792-bf399a6bf0d5",
+              "leftValue": "={{ $json.success === true && Number($json.citation_count || 0) > 0 && Number($json.unresolved_citations.length || 0) === 0 }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "29c4248d-6bc6-4d8f-b50b-89e34129829b",
+      "name": "12B Return Unresolved Citations",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        900,
+        60
+      ],
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "0b82d79c-6765-4245-b989-d6e8d4cce4de",
+              "name": "success",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "09db75ec-fa74-4a53-b76f-94dc65628487",
+              "name": "status",
+              "value": "source_resolution_failed",
+              "type": "string"
+            },
+            {
+              "id": "02bb2fb4-e857-47c4-bbfd-02e81d0f8d08",
+              "name": "answer",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "5d20b764-07cf-4db4-a4df-8908ebb49ad5",
+              "name": "verified_answer",
+              "value": "={{ $json.verified_answer }}",
+              "type": "string"
+            },
+            {
+              "id": "fb03f82b-6f81-4264-a175-f4595b88fbc9",
+              "name": "unresolved_citations",
+              "value": "={{ $json.unresolved_citations }}",
+              "type": "array"
+            },
+            {
+              "id": "4219a2cf-8f9f-4b39-9bf0-ecc21cade727",
+              "name": "resolved_citations",
+              "value": "={{ $json.resolved_citations }}",
+              "type": "array"
+            },
+            {
+              "id": "5c842cdb-1c7d-4c4d-9a6e-976928ab4c77",
+              "name": "requires_human_review",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "e2472759-ff9e-4f16-9f3b-b46ae158dfa5",
+              "name": "completed_at",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "2e6c1d28-3673-47d5-9008-19e0c8dabf04",
+      "name": "12A Restore Source Labelling Context",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        900,
+        -260
+      ],
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "12d0e463-02a2-431d-83a7-8ebbc5c1339b",
+              "name": "query",
+              "value": "={{ $('03 Add Labelling Timestamp').first().json.query }}",
+              "type": "string"
+            },
+            {
+              "id": "f6055341-520d-456f-9fcb-58cf8156a3a0",
+              "name": "request_id",
+              "value": "={{ $('03 Add Labelling Timestamp').first().json.request_id }}",
+              "type": "string"
+            },
+            {
+              "id": "d56c271b-8dd9-4dda-bb82-45aaf5aa5be5",
+              "name": "conversation_id",
+              "value": "={{ $('03 Add Labelling Timestamp').first().json.conversation_id }}",
+              "type": "string"
+            },
+            {
+              "id": "e8081b82-05b0-44cc-84d0-678bf1b70d2d",
+              "name": "citation_style",
+              "value": "={{ $('03 Add Labelling Timestamp').first().json.citation_style }}",
+              "type": "string"
+            },
+            {
+              "id": "01abbcbb-d388-4b67-b809-7552c8214e84",
+              "name": "verified_answer",
+              "value": "={{ $json.verified_answer }}",
+              "type": "string"
+            },
+            {
+              "id": "b6119921-d3de-47cb-8a17-15b75c3d5a79",
+              "name": "labelled_answer",
+              "value": "={{ $json.labelled_answer }}",
+              "type": "string"
+            },
+            {
+              "id": "5802c4d0-fd38-409a-b478-24ec2a71ce9c",
+              "name": "answer",
+              "value": "={{ $json.answer }}",
+              "type": "string"
+            },
+            {
+              "id": "9965ff07-2210-4a5a-b1a1-ad5e1e1613e9",
+              "name": "citation_ids",
+              "value": "={{ $json.citation_ids }}",
+              "type": "array"
+            },
+            {
+              "id": "5271a694-6685-4e9b-94f3-562cf4f33575",
+              "name": "resolved_citations",
+              "value": "={{ $json.resolved_citations }}",
+              "type": "array"
+            },
+            {
+              "id": "43d1a481-ddbf-4356-ba80-1990f481bd09",
+              "name": "unresolved_citations",
+              "value": "={{ $json.unresolved_citations }}",
+              "type": "array"
+            },
+            {
+              "id": "9d056fc4-0b46-485a-bd52-bf744f185b0e",
+              "name": "used_source_ids",
+              "value": "={{ $json.used_source_ids }}",
+              "type": "array"
+            },
+            {
+              "id": "a3b7bae7-143f-4250-bd8f-1ef9b9e8868a",
+              "name": "sources",
+              "value": "={{ $json.sources }}",
+              "type": "array"
+            },
+            {
+              "id": "0c2f0742-2499-4500-bfb8-188e65fced9a",
+              "name": "source_count",
+              "value": "={{ $json.source_count }}",
+              "type": "number"
+            },
+            {
+              "id": "5ef72928-b275-432e-a987-ec262de7e373",
+              "name": "citation_count",
+              "value": "={{ $json.citation_count }}",
+              "type": "number"
+            },
+            {
+              "id": "b59fddbd-c488-4099-8720-6a5ffeeed6be",
+              "name": "verification_score",
+              "value": "={{ $json.verification_score }}",
+              "type": "number"
+            },
+            {
+              "id": "5d47356a-f388-434d-b15a-2b82c2131d07",
+              "name": "retrieval_event_id",
+              "value": "={{ $json.retrieval_event_id }}",
+              "type": "string"
+            },
+            {
+              "id": "b81c0463-98df-43b0-acea-e4a4b5488619",
+              "name": "specialist_event_id",
+              "value": "={{ $json.specialist_event_id }}",
+              "type": "string"
+            },
+            {
+              "id": "e6313c43-e73f-46da-bd57-21542949a1f4",
+              "name": "verification_event_id",
+              "value": "={{ $json.verification_event_id }}",
+              "type": "string"
+            },
+            {
+              "id": "f5c84b34-8c05-4085-8f2f-1d16499cc417",
+              "name": "labelling_retrieval_event_id",
+              "value": "={{ $json.labelling_retrieval_event_id }}",
+              "type": "string"
+            },
+            {
+              "id": "91e9ed71-053a-48e7-8685-9b6d096b9362",
+              "name": "labelling_started_at",
+              "value": "={{ $('03 Add Labelling Timestamp').first().json.labelling_started_at }}",
+              "type": "string"
+            },
+            {
+              "id": "5e6e6604-c7e8-4293-916d-1c55ef5ea9e1",
+              "name": "labelling_completed_at",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "3d57e418-3b51-42b0-a388-f300e38b317e",
+      "name": "13 Record Source Labelling Audit",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1140,
+        -260
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO audit.source_labelling_events (\nworkflow_execution_id,request_id,conversation_id,retrieval_event_id,\nspecialist_event_id,verification_event_id,labelling_retrieval_event_id,\nquery_text,citation_style,verified_answer,labelled_answer,citation_ids,\nresolved_citations,unresolved_citations,used_source_ids,sources,\ncitation_count,source_count,labelling_status,started_at,completed_at\n) VALUES (\n$1,$2,$3,NULLIF($4,'')::uuid,NULLIF($5,'')::uuid,NULLIF($6,'')::uuid,\nNULLIF($7,'')::uuid,$8,$9,$10,$11,$12::jsonb,$13::jsonb,$14::jsonb,\n$15::jsonb,$16::jsonb,$17,$18,$19,$20::timestamptz,$21::timestamptz\n)\nRETURNING source_labelling_event_id::text AS source_labelling_event_id;",
+        "options": {
+          "queryReplacement": "={{ [String($execution.id),String($json.request_id || ''),String($json.conversation_id || ''),String($json.retrieval_event_id || ''),String($json.specialist_event_id || ''),String($json.verification_event_id || ''),String($json.labelling_retrieval_event_id || ''),String($json.query),String($json.citation_style),String($json.verified_answer),String($json.labelled_answer),JSON.stringify($json.citation_ids || []),JSON.stringify($json.resolved_citations || []),JSON.stringify($json.unresolved_citations || []),JSON.stringify($json.used_source_ids || []),JSON.stringify($json.sources || []),Number($json.citation_count || 0),Number($json.source_count || 0),'sources_labelled',String($json.labelling_started_at),String($json.labelling_completed_at)] }}"
+        }
+      }
+    },
+    {
+      "id": "095174c7-d170-407f-bbfb-4695c0f59d03",
+      "name": "14 Merge Labelled Answer and Audit",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1380,
+        -260
+      ],
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      }
+    },
+    {
+      "id": "4121e6ff-dfd1-4d34-baa4-1d06b1b8616f",
+      "name": "15 Return Source-Labelled Answer",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1620,
+        -260
+      ],
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "0d161747-13b1-459f-8e2f-ffa32d16c0a7",
+              "name": "success",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "e64993e3-34a1-4561-82c1-a474c0b61b24",
+              "name": "status",
+              "value": "sources_labelled",
+              "type": "string"
+            },
+            {
+              "id": "e9b659ae-c097-4210-809d-8ab0fafc7620",
+              "name": "answer",
+              "value": "={{ $('12A Restore Source Labelling Context').first().json.answer }}",
+              "type": "string"
+            },
+            {
+              "id": "5ffe43a5-35ca-475b-a7b2-df27c3f1a058",
+              "name": "labelled_answer",
+              "value": "={{ $('12A Restore Source Labelling Context').first().json.labelled_answer }}",
+              "type": "string"
+            },
+            {
+              "id": "6ea8fd73-df55-47e7-a2e4-f4d3029267bb",
+              "name": "sources",
+              "value": "={{ $('12A Restore Source Labelling Context').first().json.sources }}",
+              "type": "array"
+            },
+            {
+              "id": "15f103ff-a5b3-42ec-a828-d960cce9f72f",
+              "name": "citation_count",
+              "value": "={{ $('12A Restore Source Labelling Context').first().json.citation_count }}",
+              "type": "number"
+            },
+            {
+              "id": "3232ea36-ce8b-4ff9-867c-8cb6c35f4236",
+              "name": "source_count",
+              "value": "={{ $('12A Restore Source Labelling Context').first().json.source_count }}",
+              "type": "number"
+            },
+            {
+              "id": "d95e97f7-b910-470b-b71f-aabb4776c6c7",
+              "name": "citation_style",
+              "value": "={{ $('12A Restore Source Labelling Context').first().json.citation_style }}",
+              "type": "string"
+            },
+            {
+              "id": "099f6c99-17ab-4c3f-b6ea-a1a1a6bca2d5",
+              "name": "verification_score",
+              "value": "={{ $('12A Restore Source Labelling Context').first().json.verification_score }}",
+              "type": "number"
+            },
+            {
+              "id": "c880bb06-1e29-49a0-bc59-5ccdadffaf65",
+              "name": "retrieval_event_id",
+              "value": "={{ $('12A Restore Source Labelling Context').first().json.retrieval_event_id }}",
+              "type": "string"
+            },
+            {
+              "id": "c697d297-7214-453a-9588-b7f9c567841a",
+              "name": "specialist_event_id",
+              "value": "={{ $('12A Restore Source Labelling Context').first().json.specialist_event_id }}",
+              "type": "string"
+            },
+            {
+              "id": "1bf132a0-f4c8-4f75-a137-4427def9bf6c",
+              "name": "verification_event_id",
+              "value": "={{ $('12A Restore Source Labelling Context').first().json.verification_event_id }}",
+              "type": "string"
+            },
+            {
+              "id": "630bd5fa-10a0-40bc-9ae5-29a4a1d6aa70",
+              "name": "labelling_retrieval_event_id",
+              "value": "={{ $('12A Restore Source Labelling Context').first().json.labelling_retrieval_event_id }}",
+              "type": "string"
+            },
+            {
+              "id": "ed099f40-05d1-4da5-ae6b-624f1f927426",
+              "name": "source_labelling_event_id",
+              "value": "={{ $json.source_labelling_event_id }}",
+              "type": "string"
+            },
+            {
+              "id": "f5243cbb-c487-4d7a-86e8-d6b988eaca62",
+              "name": "completed_at",
+              "value": "={{ $('12A Restore Source Labelling Context').first().json.labelling_completed_at }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "a495dc11-5930-4e2d-a5c4-f243d7360d4b",
+      "name": "IMPORTANT \u2014 Configure After Import",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -1720,
+        -620
+      ],
+      "parameters": {
+        "content": "## Label Sources \u2014 Fresh Overhaul\n\nAfter importing:\n1. Node 04 \u2192 select Evidence Verification Fresh Overhaul.\n2. Node 07 \u2192 select Knowledge Retrieval Fresh Overhaul.\n3. Node 13 \u2192 select Postgres credential.\n4. Citation styles:\n   inline_and_sources\n   sources_only\n   footnote\n5. The workflow only labels answers that passed verification.\n6. Every [E#] must resolve to an active source.\n7. Any unresolved citation stops publication and returns review-required.",
+        "height": 380,
+        "width": 620
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "01 Source Labelling Input": {
+      "main": [
+        [
+          {
+            "node": "02 Validate Source Labelling Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "02 Validate Source Labelling Request": {
+      "main": [
+        [
+          {
+            "node": "03 Add Labelling Timestamp",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "03 Add Labelling Timestamp": {
+      "main": [
+        [
+          {
+            "node": "04 Call Evidence Verification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "04 Call Evidence Verification": {
+      "main": [
+        [
+          {
+            "node": "05 Verified Answer Approved?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "05 Verified Answer Approved?": {
+      "main": [
+        [
+          {
+            "node": "06B Preserve Verified Answer",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "06A Return Unapproved Answer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "06B Preserve Verified Answer": {
+      "main": [
+        [
+          {
+            "node": "07 Retrieve Sources for Labelling",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "07 Retrieve Sources for Labelling": {
+      "main": [
+        [
+          {
+            "node": "08 Source Registry Available?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "08 Source Registry Available?": {
+      "main": [
+        [
+          {
+            "node": "09B Attach Verified Answer and Sources",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "09A Return Source Registry Failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "09B Attach Verified Answer and Sources": {
+      "main": [
+        [
+          {
+            "node": "10 Resolve and Label Sources",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "10 Resolve and Label Sources": {
+      "main": [
+        [
+          {
+            "node": "11 All Citations Resolved?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "11 All Citations Resolved?": {
+      "main": [
+        [
+          {
+            "node": "12A Restore Source Labelling Context",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "12B Return Unresolved Citations",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "12A Restore Source Labelling Context": {
+      "main": [
+        [
+          {
+            "node": "13 Record Source Labelling Audit",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "14 Merge Labelled Answer and Audit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "13 Record Source Labelling Audit": {
+      "main": [
+        [
+          {
+            "node": "14 Merge Labelled Answer and Audit",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "14 Merge Labelled Answer and Audit": {
+      "main": [
+        [
+          {
+            "node": "15 Return Source-Labelled Answer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "versionId": "f9a643cd-ab30-4a26-b78a-fcec1a959e8e",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

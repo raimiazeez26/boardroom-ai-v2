@@ -1,0 +1,1361 @@
+{
+  "name": "Boardroom AI v2 — System Health Monitor — Fresh Overhaul",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "f31c62e5-7cb4-44f2-9774-a9373430689e",
+      "name": "01A Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        32,
+        720
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 30
+            }
+          ]
+        }
+      },
+      "id": "3c62a5cb-4fb6-4aa8-97dd-94201f04098a",
+      "name": "01B Health Check Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        32,
+        928
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "6d13ae86-0cc5-4b70-ac1c-3f2d37e2f960",
+              "name": "lookback_hours",
+              "value": 24,
+              "type": "number"
+            },
+            {
+              "id": "76767e65-8c4b-43ac-95c1-f35284411008",
+              "name": "failure_alert_threshold",
+              "value": 1,
+              "type": "number"
+            },
+            {
+              "id": "51aaceec-eb89-44c7-afbb-f0cefa76f7be",
+              "name": "minimum_active_documents",
+              "value": 1,
+              "type": "number"
+            },
+            {
+              "id": "f2871475-3526-4c46-83d8-c6b7398086f2",
+              "name": "minimum_vectors",
+              "value": 1,
+              "type": "number"
+            },
+            {
+              "id": "93a20e93-1531-4929-bc54-97ea331a9e8c",
+              "name": "expected_embedding_dimensions",
+              "value": 3072,
+              "type": "number"
+            },
+            {
+              "id": "2aa8494f-8fe3-41c3-8851-1a19a9c5be23",
+              "name": "telegram_alert_chat_id",
+              "value": "REPLACE_ADMIN_CHAT_ID",
+              "type": "string"
+            },
+            {
+              "id": "dccf2046-9520-4b3d-98b1-9e3477a0bfef",
+              "name": "send_success_alerts",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "d5f488b1-25cc-45ad-a803-9dad15681d25",
+              "name": "monitor_started_at",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "65743f70-6423-4c4b-a1ee-59495130ff2c",
+      "name": "02 Set Monitoring Configuration",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        832
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n    NOW() AS database_time,\n    COUNT(*) FILTER (WHERE status = 'active')::INTEGER AS active_documents,\n    COUNT(*) FILTER (WHERE status = 'draft')::INTEGER AS draft_documents,\n    COUNT(*) FILTER (WHERE status = 'archived')::INTEGER AS archived_documents,\n    COUNT(*)::INTEGER AS total_documents\nFROM knowledge.documents;",
+        "options": {}
+      },
+      "id": "3d156a01-9f31-4ad7-b4b0-7cade3bfd7d9",
+      "name": "03A Check Database and Knowledge Health",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        480,
+        304
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "53aRDZcENaiCtRwT",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n    COUNT(*)::INTEGER AS vector_count,\n    MIN(vector_dims(embedding)) AS minimum_dimensions,\n    MAX(vector_dims(embedding)) AS maximum_dimensions,\n    COUNT(DISTINCT COALESCE(\n        metadata ->> 'document_id',\n        metadata #>> '{metadata,document_id}'\n    ))::INTEGER AS indexed_document_count\nFROM knowledge.vector_documents;",
+        "options": {}
+      },
+      "id": "f1333a20-04b2-418b-952e-3f309785baa7",
+      "name": "03B Check Vector Store Health",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        480,
+        464
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "53aRDZcENaiCtRwT",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n    COUNT(*)::INTEGER AS sync_runs,\n    COUNT(*) FILTER (\n        WHERE sync_status = 'completed_with_failures'\n    )::INTEGER AS failed_sync_runs,\n    COALESCE(SUM(failed_count),0)::INTEGER AS failed_files,\n    COALESCE(SUM(indexed_count),0)::INTEGER AS indexed_files,\n    COALESCE(SUM(skipped_count),0)::INTEGER AS skipped_files,\n    MAX(completed_at) AS last_sync_completed_at\nFROM audit.drive_sync_events\nWHERE created_at >= NOW() - ($1::INTEGER * INTERVAL '1 hour');",
+        "options": {
+          "queryReplacement": "={{ [Number($('02 Set Monitoring Configuration').first().json.lookback_hours)] }}"
+        }
+      },
+      "id": "574b23d2-dc76-4fab-b307-3442f99e11e9",
+      "name": "03C Check Drive Sync Health",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        480,
+        624
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "53aRDZcENaiCtRwT",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n    COUNT(*)::INTEGER AS retrieval_requests,\n    COUNT(*) FILTER (\n        WHERE retrieval_status = 'no_evidence_found'\n    )::INTEGER AS no_evidence_requests,\n    COALESCE(AVG(evidence_count),0)::DOUBLE PRECISION AS average_evidence_count,\n    MAX(completed_at) AS last_retrieval_completed_at\nFROM audit.knowledge_retrieval_events\nWHERE created_at >= NOW() - ($1::INTEGER * INTERVAL '1 hour');",
+        "options": {
+          "queryReplacement": "={{ [Number($('02 Set Monitoring Configuration').first().json.lookback_hours)] }}"
+        }
+      },
+      "id": "bb957d15-d419-439b-94cd-c4b25975ab17",
+      "name": "03D Check Retrieval Health",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        480,
+        784
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "53aRDZcENaiCtRwT",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n    COUNT(*)::INTEGER AS verification_requests,\n    COUNT(*) FILTER (\n        WHERE verdict = 'approved'\n    )::INTEGER AS approved_count,\n    COUNT(*) FILTER (\n        WHERE verdict = 'approved_with_corrections'\n    )::INTEGER AS corrected_count,\n    COUNT(*) FILTER (\n        WHERE verdict = 'review_required'\n    )::INTEGER AS review_required_count,\n    COUNT(*) FILTER (\n        WHERE verdict = 'rejected'\n    )::INTEGER AS rejected_count,\n    COALESCE(AVG(verification_score),0)::DOUBLE PRECISION AS average_verification_score\nFROM audit.evidence_verification_events\nWHERE created_at >= NOW() - ($1::INTEGER * INTERVAL '1 hour');",
+        "options": {
+          "queryReplacement": "={{ [Number($('02 Set Monitoring Configuration').first().json.lookback_hours)] }}"
+        }
+      },
+      "id": "c81359a1-8623-44de-8365-006796c42cef",
+      "name": "03E Check Verification Health",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        480,
+        944
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "53aRDZcENaiCtRwT",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n    COUNT(*)::INTEGER AS orchestration_requests,\n    COUNT(*) FILTER (\n        WHERE orchestration_status = 'ready'\n    )::INTEGER AS ready_count,\n    COUNT(*) FILTER (\n        WHERE orchestration_status <> 'ready'\n    )::INTEGER AS failed_count,\n    COUNT(*) FILTER (\n        WHERE requires_human_review = TRUE\n    )::INTEGER AS human_review_count,\n    COALESCE(AVG(verification_score),0)::DOUBLE PRECISION AS average_verification_score,\n    MAX(completed_at) AS last_orchestration_completed_at\nFROM audit.orchestration_events\nWHERE created_at >= NOW() - ($1::INTEGER * INTERVAL '1 hour');",
+        "options": {
+          "queryReplacement": "={{ [Number($('02 Set Monitoring Configuration').first().json.lookback_hours)] }}"
+        }
+      },
+      "id": "754983b1-bfa5-4faa-912a-020549a92b61",
+      "name": "03F Check Orchestrator Health",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        480,
+        1104
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "53aRDZcENaiCtRwT",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n    (\n        SELECT COUNT(*)\n        FROM audit.telegram_gateway_events\n        WHERE created_at >= NOW() - ($1::INTEGER * INTERVAL '1 hour')\n    )::INTEGER AS telegram_requests,\n    (\n        SELECT COUNT(*)\n        FROM audit.telegram_gateway_events\n        WHERE created_at >= NOW() - ($1::INTEGER * INTERVAL '1 hour')\n          AND delivery_status <> 'delivered'\n    )::INTEGER AS telegram_delivery_failures,\n    (\n        SELECT COUNT(*)\n        FROM audit.api_gateway_events\n        WHERE created_at >= NOW() - ($1::INTEGER * INTERVAL '1 hour')\n    )::INTEGER AS api_requests,\n    (\n        SELECT COUNT(*)\n        FROM audit.api_gateway_events\n        WHERE created_at >= NOW() - ($1::INTEGER * INTERVAL '1 hour')\n          AND success = FALSE\n    )::INTEGER AS api_failures,\n    (\n        SELECT MAX(completed_at)\n        FROM audit.telegram_gateway_events\n    ) AS last_telegram_completed_at,\n    (\n        SELECT MAX(completed_at)\n        FROM audit.api_gateway_events\n    ) AS last_api_completed_at;",
+        "options": {
+          "queryReplacement": "={{ [Number($('02 Set Monitoring Configuration').first().json.lookback_hours)] }}"
+        }
+      },
+      "id": "fe9a997f-5161-4171-b549-46054fa48286",
+      "name": "03G Check Gateway Delivery Health",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        480,
+        1264
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "53aRDZcENaiCtRwT",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "id": "cb7d9caf-2c3e-4ab8-adfd-061694b0d22d",
+      "name": "04A Merge Knowledge Checks",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        768,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "id": "a3c7b7e6-9e83-4664-91a5-973a2952e3a0",
+      "name": "04B Merge Sync and Retrieval Checks",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        768,
+        704
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "id": "60da054f-6bbd-4cb7-8227-58928fd6bce7",
+      "name": "04C Merge Verification and Orchestrator Checks",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        768,
+        1024
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "id": "44cb2522-4bf6-47a5-9672-da68049b5f8d",
+      "name": "04D Merge Operational Checks",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1040,
+        608
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "id": "2245ad06-5646-46e0-b442-b5852016fc84",
+      "name": "04E Merge Full Health Snapshot",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1312,
+        832
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "9b04235e-dc89-4a6d-a2ef-44470995ff19",
+              "name": "active_documents",
+              "value": "={{ Number($json.active_documents || 0) }}",
+              "type": "number"
+            },
+            {
+              "id": "e3e05576-5d78-4690-a1c0-5153bd1fe44a",
+              "name": "draft_documents",
+              "value": "={{ Number($json.draft_documents || 0) }}",
+              "type": "number"
+            },
+            {
+              "id": "8121476e-7e37-4433-92a1-f44ffc4712ad",
+              "name": "total_documents",
+              "value": "={{ Number($json.total_documents || 0) }}",
+              "type": "number"
+            },
+            {
+              "id": "d58ca684-c3ad-4609-9b0a-3a973a86c0f7",
+              "name": "vector_count",
+              "value": "={{ Number($json.vector_count || 0) }}",
+              "type": "number"
+            },
+            {
+              "id": "484da129-1c0b-4a8c-b2f6-a5eff37142b8",
+              "name": "minimum_dimensions",
+              "value": "={{ Number($json.minimum_dimensions || 0) }}",
+              "type": "number"
+            },
+            {
+              "id": "9b40ee1f-8284-4f01-a87a-ffcae460a7f8",
+              "name": "maximum_dimensions",
+              "value": "={{ Number($json.maximum_dimensions || 0) }}",
+              "type": "number"
+            },
+            {
+              "id": "d2b65df1-85d3-409f-a48c-99a15702282d",
+              "name": "indexed_document_count",
+              "value": "={{ Number($json.indexed_document_count || 0) }}",
+              "type": "number"
+            },
+            {
+              "id": "4f521b07-8386-408b-892a-8f2f30e84c41",
+              "name": "sync_runs",
+              "value": "={{ Number($json.sync_runs || 0) }}",
+              "type": "number"
+            },
+            {
+              "id": "1c52ca37-1d06-4109-9ec2-319dc9186406",
+              "name": "failed_sync_runs",
+              "value": "={{ Number($json.failed_sync_runs || 0) }}",
+              "type": "number"
+            },
+            {
+              "id": "c470d983-e49f-4d8b-a52b-f0550149c365",
+              "name": "failed_files",
+              "value": "={{ Number($json.failed_files || 0) }}",
+              "type": "number"
+            },
+            {
+              "id": "b78b42d3-bcff-4671-a96e-f0813fcd8e85",
+              "name": "retrieval_requests",
+              "value": "={{ Number($json.retrieval_requests || 0) }}",
+              "type": "number"
+            },
+            {
+              "id": "5d37c14f-4e2d-4052-8c9e-dfa2f21cdaa7",
+              "name": "no_evidence_requests",
+              "value": "={{ Number($json.no_evidence_requests || 0) }}",
+              "type": "number"
+            },
+            {
+              "id": "98c92757-b56a-47c3-8bd6-1ea861b3bc9f",
+              "name": "verification_requests",
+              "value": "={{ Number($json.verification_requests || 0) }}",
+              "type": "number"
+            },
+            {
+              "id": "a8e865b4-3ec4-49fa-ae47-1b98f8e750e2",
+              "name": "review_required_count",
+              "value": "={{ Number($json.review_required_count || 0) }}",
+              "type": "number"
+            },
+            {
+              "id": "48b047b1-42ba-4255-9fd0-24211374f1df",
+              "name": "rejected_count",
+              "value": "={{ Number($json.rejected_count || 0) }}",
+              "type": "number"
+            },
+            {
+              "id": "6e90ef09-a979-41fb-8f6a-692623d679bd",
+              "name": "orchestration_requests",
+              "value": "={{ Number($json.orchestration_requests || 0) }}",
+              "type": "number"
+            },
+            {
+              "id": "2d997279-934e-4ab7-a612-d3fb68f1aa3d",
+              "name": "failed_count",
+              "value": "={{ Number($json.failed_count || 0) }}",
+              "type": "number"
+            },
+            {
+              "id": "ee20ce51-e5e9-4b2f-b9d2-897775d0503f",
+              "name": "telegram_requests",
+              "value": "={{ Number($json.telegram_requests || 0) }}",
+              "type": "number"
+            },
+            {
+              "id": "99bddff0-da4b-4034-b511-ddbb8d370f5d",
+              "name": "telegram_delivery_failures",
+              "value": "={{ Number($json.telegram_delivery_failures || 0) }}",
+              "type": "number"
+            },
+            {
+              "id": "717d922f-b073-4018-8828-8909e2f83dcc",
+              "name": "api_requests",
+              "value": "={{ Number($json.api_requests || 0) }}",
+              "type": "number"
+            },
+            {
+              "id": "8200efed-65a2-4b5a-ab14-ebba0542a873",
+              "name": "api_failures",
+              "value": "={{ Number($json.api_failures || 0) }}",
+              "type": "number"
+            },
+            {
+              "id": "fc8c43e7-99e7-4c7b-9241-7694675358c1",
+              "name": "minimum_active_documents",
+              "value": "={{ $('02 Set Monitoring Configuration').first().json.minimum_active_documents }}",
+              "type": "number"
+            },
+            {
+              "id": "6e5a98ef-3dad-44a6-b94a-81fe4f85928b",
+              "name": "minimum_vectors",
+              "value": "={{ $('02 Set Monitoring Configuration').first().json.minimum_vectors }}",
+              "type": "number"
+            },
+            {
+              "id": "30025007-6d31-48d0-bb32-a1c091723761",
+              "name": "expected_embedding_dimensions",
+              "value": "={{ $('02 Set Monitoring Configuration').first().json.expected_embedding_dimensions }}",
+              "type": "number"
+            },
+            {
+              "id": "04ad3806-1b9f-48b9-b9f7-f324fe6159f7",
+              "name": "failure_alert_threshold",
+              "value": "={{ $('02 Set Monitoring Configuration').first().json.failure_alert_threshold }}",
+              "type": "number"
+            },
+            {
+              "id": "adbe00ba-494b-490c-9836-adbb52ff78c2",
+              "name": "monitor_started_at",
+              "value": "={{ $('02 Set Monitoring Configuration').first().json.monitor_started_at }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "40f7ea61-d608-4387-859b-1b08a2ba3f05",
+      "name": "05 Attach Monitoring Thresholds",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1552,
+        832
+      ]
+    },
+    {
+      "parameters": {
+        "language": "python",
+        "pythonCode": "data = _items[0][\"json\"]\n\ndef number(name, default=0):\n    try:\n        return float(data.get(name, default) or default)\n    except Exception:\n        return float(default)\n\nminimum_active_documents = number(\"minimum_active_documents\", 1)\nminimum_vectors = number(\"minimum_vectors\", 1)\nexpected_dimensions = number(\"expected_embedding_dimensions\", 3072)\nfailure_threshold = number(\"failure_alert_threshold\", 1)\n\nchecks = []\nissues = []\n\ndef add_check(name, healthy, actual, expected, severity=\"critical\"):\n    checks.append({\n        \"check\": name,\n        \"healthy\": bool(healthy),\n        \"actual\": actual,\n        \"expected\": expected,\n        \"severity\": severity\n    })\n    if not healthy:\n        issues.append({\n            \"check\": name,\n            \"actual\": actual,\n            \"expected\": expected,\n            \"severity\": severity\n        })\n\nactive_documents = int(number(\"active_documents\"))\nvector_count = int(number(\"vector_count\"))\nmin_dimensions = int(number(\"minimum_dimensions\"))\nmax_dimensions = int(number(\"maximum_dimensions\"))\nfailed_sync_runs = int(number(\"failed_sync_runs\"))\nfailed_files = int(number(\"failed_files\"))\norchestrator_failures = int(number(\"failed_count\"))\ntelegram_failures = int(number(\"telegram_delivery_failures\"))\napi_failures = int(number(\"api_failures\"))\nreview_required = int(number(\"review_required_count\"))\nrejected = int(number(\"rejected_count\"))\n\nadd_check(\n    \"active_documents\",\n    active_documents >= minimum_active_documents,\n    active_documents,\n    \">=\" + str(int(minimum_active_documents))\n)\n\nadd_check(\n    \"vector_count\",\n    vector_count >= minimum_vectors,\n    vector_count,\n    \">=\" + str(int(minimum_vectors))\n)\n\nadd_check(\n    \"embedding_dimensions\",\n    min_dimensions == expected_dimensions and max_dimensions == expected_dimensions,\n    {\n        \"minimum\": min_dimensions,\n        \"maximum\": max_dimensions\n    },\n    int(expected_dimensions)\n)\n\nadd_check(\n    \"drive_sync_failures\",\n    failed_sync_runs < failure_threshold and failed_files < failure_threshold,\n    {\n        \"failed_runs\": failed_sync_runs,\n        \"failed_files\": failed_files\n    },\n    \"<\" + str(int(failure_threshold)),\n    \"warning\"\n)\n\nadd_check(\n    \"orchestrator_failures\",\n    orchestrator_failures < failure_threshold,\n    orchestrator_failures,\n    \"<\" + str(int(failure_threshold))\n)\n\nadd_check(\n    \"telegram_delivery_failures\",\n    telegram_failures < failure_threshold,\n    telegram_failures,\n    \"<\" + str(int(failure_threshold)),\n    \"warning\"\n)\n\nadd_check(\n    \"api_failures\",\n    api_failures < failure_threshold,\n    api_failures,\n    \"<\" + str(int(failure_threshold)),\n    \"warning\"\n)\n\nadd_check(\n    \"verification_rejections\",\n    rejected < failure_threshold,\n    rejected,\n    \"<\" + str(int(failure_threshold)),\n    \"warning\"\n)\n\ncritical_issues = [x for x in issues if x[\"severity\"] == \"critical\"]\nwarning_issues = [x for x in issues if x[\"severity\"] == \"warning\"]\n\nif critical_issues:\n    overall_status = \"critical\"\nelif warning_issues:\n    overall_status = \"warning\"\nelse:\n    overall_status = \"healthy\"\n\nhealth_score = 0\nif checks:\n    health_score = round(\n        100 * sum(1 for c in checks if c[\"healthy\"]) / len(checks),\n        2\n    )\n\nreturn [{\n    \"json\": {\n        **data,\n        \"overall_status\": overall_status,\n        \"health_score\": health_score,\n        \"checks\": checks,\n        \"issues\": issues,\n        \"critical_issue_count\": len(critical_issues),\n        \"warning_issue_count\": len(warning_issues),\n        \"requires_alert\": len(issues) > 0,\n        \"review_required_count\": review_required,\n        \"rejected_count\": rejected\n    }\n}]"
+      },
+      "id": "8022bae0-383e-45e3-a46c-9ceb910b29c1",
+      "name": "06 Evaluate System Health",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1792,
+        832
+      ]
+    },
+    {
+      "parameters": {
+        "language": "python",
+        "pythonCode": "data = _items[0][\"json\"]\n\nstatus = str(data.get(\"overall_status\") or \"unknown\").upper()\nscore = data.get(\"health_score\", 0)\nissues = data.get(\"issues\") or []\n\nlines = [\n    \"Boardroom AI v2 System Health\",\n    \"\",\n    \"Status: \" + status,\n    \"Health score: \" + str(score) + \"%\",\n    \"Active documents: \" + str(data.get(\"active_documents\", 0)),\n    \"Vector rows: \" + str(data.get(\"vector_count\", 0)),\n    \"Orchestrator failures: \" + str(data.get(\"failed_count\", 0)),\n    \"Telegram delivery failures: \" + str(data.get(\"telegram_delivery_failures\", 0)),\n    \"API failures: \" + str(data.get(\"api_failures\", 0))\n]\n\nif issues:\n    lines.append(\"\")\n    lines.append(\"Issues:\")\n    for issue in issues:\n        lines.append(\n            \"- \" + str(issue.get(\"check\"))\n            + \" | actual=\" + str(issue.get(\"actual\"))\n            + \" | expected=\" + str(issue.get(\"expected\"))\n            + \" | severity=\" + str(issue.get(\"severity\"))\n        )\nelse:\n    lines.append(\"\")\n    lines.append(\"All monitored checks passed.\")\n\nreturn [{\n    \"json\": {\n        **data,\n        \"alert_message\": \"\\n\".join(lines),\n        \"monitor_completed_at\": \"\"\n    }\n}]"
+      },
+      "id": "33c32891-b411-4871-bda8-8ec4c79464f4",
+      "name": "07 Build Health Alert",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2032,
+        832
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "8e25e5e4-efeb-4d4e-adf9-ee687bfc9def",
+              "name": "overall_status",
+              "value": "={{ $json.overall_status }}",
+              "type": "string"
+            },
+            {
+              "id": "22391a3c-2d2f-4afb-9ee8-32d837faba70",
+              "name": "health_score",
+              "value": "={{ $json.health_score }}",
+              "type": "number"
+            },
+            {
+              "id": "ee836629-d7fe-4f1f-963d-3182c5652670",
+              "name": "checks",
+              "value": "={{ $json.checks }}",
+              "type": "array"
+            },
+            {
+              "id": "e09c1efe-a1bb-4a61-88ee-2b88255e79d0",
+              "name": "issues",
+              "value": "={{ $json.issues }}",
+              "type": "array"
+            },
+            {
+              "id": "71fb6204-399c-4dd0-91f0-a8b8a093f21a",
+              "name": "critical_issue_count",
+              "value": "={{ $json.critical_issue_count }}",
+              "type": "number"
+            },
+            {
+              "id": "45a2f435-3da8-4430-9ddc-7645707cee70",
+              "name": "warning_issue_count",
+              "value": "={{ $json.warning_issue_count }}",
+              "type": "number"
+            },
+            {
+              "id": "a251c7b8-0d61-488a-b87d-1de46bc7d1b6",
+              "name": "requires_alert",
+              "value": "={{ $json.requires_alert }}",
+              "type": "boolean"
+            },
+            {
+              "id": "21a3c0e4-4733-4ff8-a24f-cd51f20e0a58",
+              "name": "alert_message",
+              "value": "={{ $json.alert_message }}",
+              "type": "string"
+            },
+            {
+              "id": "867faa1d-7bd2-488f-8a8b-db0e251ffba1",
+              "name": "active_documents",
+              "value": "={{ $json.active_documents }}",
+              "type": "number"
+            },
+            {
+              "id": "485901ec-2f0a-4488-8c96-43606de52c9b",
+              "name": "vector_count",
+              "value": "={{ $json.vector_count }}",
+              "type": "number"
+            },
+            {
+              "id": "4898eec4-e74d-4836-963f-3e705524e463",
+              "name": "failed_sync_runs",
+              "value": "={{ $json.failed_sync_runs }}",
+              "type": "number"
+            },
+            {
+              "id": "f7c1150c-3ea4-4b40-bfc6-29ddb4b4afad",
+              "name": "failed_count",
+              "value": "={{ $json.failed_count }}",
+              "type": "number"
+            },
+            {
+              "id": "19eb4c2c-0477-4472-b38a-ba5c883bf703",
+              "name": "telegram_delivery_failures",
+              "value": "={{ $json.telegram_delivery_failures }}",
+              "type": "number"
+            },
+            {
+              "id": "2bd37a2a-d025-438a-b255-0c32f0363159",
+              "name": "api_failures",
+              "value": "={{ $json.api_failures }}",
+              "type": "number"
+            },
+            {
+              "id": "8355a219-6ec8-45fb-8156-8c9fbef3ee9e",
+              "name": "monitor_started_at",
+              "value": "={{ $json.monitor_started_at }}",
+              "type": "string"
+            },
+            {
+              "id": "8a1b69c6-b813-40b1-912f-aadc7abc9fc9",
+              "name": "monitor_completed_at",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "542d7ea2-6150-48c1-9863-d2a0cbb86215",
+      "name": "08 Add Completion Timestamp",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2272,
+        832
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "dd6f2d98-afde-42c6-9fc7-6018474e51af",
+              "leftValue": "={{ $json.requires_alert || $('02 Set Monitoring Configuration').first().json.send_success_alerts }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "5a4821c7-b533-4ac6-b4c6-f878a7cf61d9",
+      "name": "09 Send Alert?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2512,
+        832
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('02 Set Monitoring Configuration').first().json.telegram_alert_chat_id }}",
+        "text": "={{ $json.alert_message }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "1fcacebb-cc98-49b9-ae35-94fcef75f03a",
+      "name": "10A Send Telegram Health Alert",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2752,
+        704
+      ],
+      "webhookId": "751a1263-8cff-415a-8470-6d9d16883de5",
+      "credentials": {
+        "telegramApi": {
+          "id": "09G3AzlZNfSiZVUf",
+          "name": "Telegram account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "fed5eea9-7730-49a7-8a21-caa6de3e2540",
+              "name": "alert_sent",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "b385632e-d508-4375-82d8-e42565ea4dc4",
+              "name": "alert_status",
+              "value": "not_required",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "cd68849c-e8c4-4f2a-986b-58c638687a31",
+      "name": "10B Skip Healthy Alert",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2752,
+        944
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "8a57a8b6-de90-41bc-ae66-bfdd0646c65b",
+              "name": "alert_sent",
+              "value": "={{ Boolean($json.message_id || $json.result?.message_id) }}",
+              "type": "boolean"
+            },
+            {
+              "id": "0b96a54a-fca3-49ff-af3a-5c621bc3e1af",
+              "name": "alert_status",
+              "value": "={{ ($json.message_id || $json.result?.message_id) ? 'sent' : 'failed' }}",
+              "type": "string"
+            },
+            {
+              "id": "15c18cc2-239f-4302-babe-eaaa43c27ce2",
+              "name": "telegram_message_id",
+              "value": "={{ String($json.message_id || $json.result?.message_id || '') }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "1b3af04f-9ae3-4b91-8d67-317abc4c16ae",
+      "name": "11A Normalise Alert Delivery",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2992,
+        704
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "145be1d4-27eb-47de-8dae-0c0ef85c3868",
+      "name": "11B Merge Alert Outcomes",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        3232,
+        832
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "b23881ae-a31c-4692-b623-1ba1cf716bd9",
+              "name": "overall_status",
+              "value": "={{ $('08 Add Completion Timestamp').first().json.overall_status }}",
+              "type": "string"
+            },
+            {
+              "id": "cf7ae507-d383-4cd5-ac90-545525a14b53",
+              "name": "health_score",
+              "value": "={{ $('08 Add Completion Timestamp').first().json.health_score }}",
+              "type": "number"
+            },
+            {
+              "id": "478c1eaf-0510-4161-9af6-cc6cb44970fb",
+              "name": "checks",
+              "value": "={{ $('08 Add Completion Timestamp').first().json.checks }}",
+              "type": "array"
+            },
+            {
+              "id": "fbd5711e-bf6a-4712-a1ca-0d515142fedf",
+              "name": "issues",
+              "value": "={{ $('08 Add Completion Timestamp').first().json.issues }}",
+              "type": "array"
+            },
+            {
+              "id": "83d84ded-3548-4cf2-a8ca-679ba4feadaa",
+              "name": "critical_issue_count",
+              "value": "={{ $('08 Add Completion Timestamp').first().json.critical_issue_count }}",
+              "type": "number"
+            },
+            {
+              "id": "2cbf055d-9c42-48eb-9744-09bad888280f",
+              "name": "warning_issue_count",
+              "value": "={{ $('08 Add Completion Timestamp').first().json.warning_issue_count }}",
+              "type": "number"
+            },
+            {
+              "id": "273818fa-45a9-4c2b-9f30-df11d09d2967",
+              "name": "alert_message",
+              "value": "={{ $('08 Add Completion Timestamp').first().json.alert_message }}",
+              "type": "string"
+            },
+            {
+              "id": "f233f174-6393-4d32-a793-4b27430c9a40",
+              "name": "alert_sent",
+              "value": "={{ Boolean($json.alert_sent) }}",
+              "type": "boolean"
+            },
+            {
+              "id": "47be3760-58d4-41cb-9af8-6f626fac98dd",
+              "name": "alert_status",
+              "value": "={{ $json.alert_status }}",
+              "type": "string"
+            },
+            {
+              "id": "0298f95a-058e-4826-b15e-e8aa5465bdea",
+              "name": "telegram_message_id",
+              "value": "={{ $json.telegram_message_id || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "50f822cb-7423-4952-9c80-c151f2870ee2",
+              "name": "monitor_started_at",
+              "value": "={{ $('08 Add Completion Timestamp').first().json.monitor_started_at }}",
+              "type": "string"
+            },
+            {
+              "id": "caf8d738-d4ea-4b0a-960c-204955d0cca4",
+              "name": "monitor_completed_at",
+              "value": "={{ $('08 Add Completion Timestamp').first().json.monitor_completed_at }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "ac24d572-32b9-41fc-9ced-640e1aa79b3c",
+      "name": "12 Restore Health Audit Context",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3472,
+        832
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO audit.system_health_events (\n    workflow_execution_id,\n    overall_status,\n    health_score,\n    checks,\n    issues,\n    critical_issue_count,\n    warning_issue_count,\n    alert_sent,\n    alert_status,\n    telegram_message_id,\n    started_at,\n    completed_at\n)\nVALUES (\n    $1,$2,$3,$4::jsonb,$5::jsonb,$6,$7,$8,$9,$10,\n    $11::timestamptz,$12::timestamptz\n)\nRETURNING system_health_event_id::text AS system_health_event_id;",
+        "options": {
+          "queryReplacement": "={{ [String($execution.id),String($json.overall_status),Number($json.health_score),JSON.stringify($json.checks || []),JSON.stringify($json.issues || []),Number($json.critical_issue_count || 0),Number($json.warning_issue_count || 0),Boolean($json.alert_sent),String($json.alert_status),String($json.telegram_message_id || ''),String($json.monitor_started_at),String($json.monitor_completed_at)] }}"
+        }
+      },
+      "id": "8f504662-9070-40ca-970a-6fe7e269b2e7",
+      "name": "13 Record System Health Audit",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        3712,
+        832
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "53aRDZcENaiCtRwT",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "0181119c-f058-49d1-b835-a45a2c8a0038",
+              "name": "success",
+              "value": "={{ $('12 Restore Health Audit Context').first().json.overall_status === 'healthy' }}",
+              "type": "boolean"
+            },
+            {
+              "id": "0f3f4ded-8da4-4df5-9378-9cec87b10a97",
+              "name": "status",
+              "value": "={{ $('12 Restore Health Audit Context').first().json.overall_status }}",
+              "type": "string"
+            },
+            {
+              "id": "e32a8664-5f93-4123-b325-201528c4b70c",
+              "name": "health_score",
+              "value": "={{ $('12 Restore Health Audit Context').first().json.health_score }}",
+              "type": "number"
+            },
+            {
+              "id": "bce26ee9-b19b-42cf-98d4-efc8166d584b",
+              "name": "checks",
+              "value": "={{ $('12 Restore Health Audit Context').first().json.checks }}",
+              "type": "array"
+            },
+            {
+              "id": "7a252fa3-716e-467d-9d69-4980abea7d98",
+              "name": "issues",
+              "value": "={{ $('12 Restore Health Audit Context').first().json.issues }}",
+              "type": "array"
+            },
+            {
+              "id": "b5480d9d-9e91-49a9-8675-5513e5850302",
+              "name": "critical_issue_count",
+              "value": "={{ $('12 Restore Health Audit Context').first().json.critical_issue_count }}",
+              "type": "number"
+            },
+            {
+              "id": "a6742d02-8b4c-4b56-b010-9053aacc7b98",
+              "name": "warning_issue_count",
+              "value": "={{ $('12 Restore Health Audit Context').first().json.warning_issue_count }}",
+              "type": "number"
+            },
+            {
+              "id": "f1e8e3d4-8ed8-40f4-a9f6-6f2dbbd874a0",
+              "name": "alert_sent",
+              "value": "={{ $('12 Restore Health Audit Context').first().json.alert_sent }}",
+              "type": "boolean"
+            },
+            {
+              "id": "02dc5957-c00b-4ff5-bd06-907887e8f859",
+              "name": "alert_status",
+              "value": "={{ $('12 Restore Health Audit Context').first().json.alert_status }}",
+              "type": "string"
+            },
+            {
+              "id": "d178f6e1-1a51-4b93-bb4f-e2b787e43f9b",
+              "name": "system_health_event_id",
+              "value": "={{ $json.system_health_event_id }}",
+              "type": "string"
+            },
+            {
+              "id": "564d6447-e54c-40cd-a1be-d6183280458c",
+              "name": "completed_at",
+              "value": "={{ $('12 Restore Health Audit Context').first().json.monitor_completed_at }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "c4cdb58c-fa06-4d1d-b502-4ee42543fde2",
+      "name": "14 Return System Health Snapshot",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3952,
+        832
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## System Health Monitor — Fresh Overhaul\n\nAfter importing:\n1. Select Postgres credentials on all 03-series nodes and Node 13.\n2. Select Telegram credential on Node 10A.\n3. Replace `REPLACE_ADMIN_CHAT_ID` in Node 02.\n4. Leave the Schedule disabled until one manual run passes.\n5. Default schedule: every 30 minutes.\n6. Default lookback: 24 hours.\n7. Critical checks:\n   active documents\n   vector count\n   embedding dimensions\n   orchestrator failures\n8. Warning checks:\n   Drive Sync failures\n   Telegram failures\n   API failures\n   verification rejections.",
+        "height": 470,
+        "width": 670
+      },
+      "id": "8633465d-9779-4ae0-9d9b-6e89cd2b4740",
+      "name": "IMPORTANT — Configure After Import",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "id": "3f7354ee-964e-45b2-8797-f580509c7bdd",
+      "name": "04F Attach Gateway Health",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1312,
+        1072
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "01A Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "02 Set Monitoring Configuration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "01B Health Check Schedule": {
+      "main": [
+        [
+          {
+            "node": "02 Set Monitoring Configuration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "02 Set Monitoring Configuration": {
+      "main": [
+        [
+          {
+            "node": "03A Check Database and Knowledge Health",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "03B Check Vector Store Health",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "03C Check Drive Sync Health",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "03D Check Retrieval Health",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "03E Check Verification Health",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "03F Check Orchestrator Health",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "03G Check Gateway Delivery Health",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "03A Check Database and Knowledge Health": {
+      "main": [
+        [
+          {
+            "node": "04A Merge Knowledge Checks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "03B Check Vector Store Health": {
+      "main": [
+        [
+          {
+            "node": "04A Merge Knowledge Checks",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "03C Check Drive Sync Health": {
+      "main": [
+        [
+          {
+            "node": "04B Merge Sync and Retrieval Checks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "03D Check Retrieval Health": {
+      "main": [
+        [
+          {
+            "node": "04B Merge Sync and Retrieval Checks",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "03E Check Verification Health": {
+      "main": [
+        [
+          {
+            "node": "04C Merge Verification and Orchestrator Checks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "03F Check Orchestrator Health": {
+      "main": [
+        [
+          {
+            "node": "04C Merge Verification and Orchestrator Checks",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "04A Merge Knowledge Checks": {
+      "main": [
+        [
+          {
+            "node": "04D Merge Operational Checks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "04B Merge Sync and Retrieval Checks": {
+      "main": [
+        [
+          {
+            "node": "04D Merge Operational Checks",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "04D Merge Operational Checks": {
+      "main": [
+        [
+          {
+            "node": "04E Merge Full Health Snapshot",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "04C Merge Verification and Orchestrator Checks": {
+      "main": [
+        [
+          {
+            "node": "04E Merge Full Health Snapshot",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "03G Check Gateway Delivery Health": {
+      "main": [
+        [
+          {
+            "node": "04E Merge Full Health Snapshot",
+            "type": "main",
+            "index": 1
+          },
+          {
+            "node": "04F Attach Gateway Health",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "04E Merge Full Health Snapshot": {
+      "main": [
+        [
+          {
+            "node": "04F Attach Gateway Health",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "04F Attach Gateway Health": {
+      "main": [
+        [
+          {
+            "node": "05 Attach Monitoring Thresholds",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "05 Attach Monitoring Thresholds": {
+      "main": [
+        [
+          {
+            "node": "06 Evaluate System Health",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "06 Evaluate System Health": {
+      "main": [
+        [
+          {
+            "node": "07 Build Health Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "07 Build Health Alert": {
+      "main": [
+        [
+          {
+            "node": "08 Add Completion Timestamp",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "08 Add Completion Timestamp": {
+      "main": [
+        [
+          {
+            "node": "09 Send Alert?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "09 Send Alert?": {
+      "main": [
+        [
+          {
+            "node": "10A Send Telegram Health Alert",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "10B Skip Healthy Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "10A Send Telegram Health Alert": {
+      "main": [
+        [
+          {
+            "node": "11A Normalise Alert Delivery",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "11A Normalise Alert Delivery": {
+      "main": [
+        [
+          {
+            "node": "11B Merge Alert Outcomes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "10B Skip Healthy Alert": {
+      "main": [
+        [
+          {
+            "node": "11B Merge Alert Outcomes",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "11B Merge Alert Outcomes": {
+      "main": [
+        [
+          {
+            "node": "12 Restore Health Audit Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "12 Restore Health Audit Context": {
+      "main": [
+        [
+          {
+            "node": "13 Record System Health Audit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "13 Record System Health Audit": {
+      "main": [
+        [
+          {
+            "node": "14 Return System Health Snapshot",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "58947886-270d-411f-89a2-315bc8bdf103",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "eff66c94d0ff0939f7e18d28ae839efbb431bd10e25f5dc561ade42030466155"
+  },
+  "nodeGroups": [],
+  "id": "2BZQODBF2Mh43dKE",
+  "tags": []
+}

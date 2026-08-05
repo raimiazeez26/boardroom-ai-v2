@@ -1,0 +1,869 @@
+{
+  "name": "Boardroom AI v2 \u2014 Knowledge Retrieval \u2014 Fresh Overhaul",
+  "nodes": [
+    {
+      "id": "78c1d629-61d2-46a5-8637-2c1a99303021",
+      "name": "01 Knowledge Retrieval Input",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -1580,
+        0
+      ],
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "query"
+            },
+            {
+              "name": "access_level"
+            },
+            {
+              "name": "document_category"
+            },
+            {
+              "name": "top_k"
+            },
+            {
+              "name": "minimum_score"
+            },
+            {
+              "name": "conversation_id"
+            },
+            {
+              "name": "request_id"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "ae77b230-91fa-482a-a76a-7c149774a36a",
+      "name": "02 Validate Retrieval Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1360,
+        0
+      ],
+      "parameters": {
+        "language": "python",
+        "pythonCode": "data = _items[0][\"json\"]\n\ndef clean(value):\n    if value is None:\n        return \"\"\n    return str(value).strip()\n\nquery = clean(data.get(\"query\"))\naccess_level = clean(data.get(\"access_level\")).lower() or \"internal\"\ndocument_category = clean(data.get(\"document_category\")).lower()\nconversation_id = clean(data.get(\"conversation_id\"))\nrequest_id = clean(data.get(\"request_id\"))\n\ntry:\n    top_k = int(data.get(\"top_k\") or 8)\nexcept Exception:\n    top_k = 8\n\ntry:\n    minimum_score = float(data.get(\"minimum_score\") or 0.0)\nexcept Exception:\n    minimum_score = 0.0\n\nif not query:\n    raise ValueError(\"query is required\")\n\nif top_k < 1:\n    top_k = 1\nif top_k > 20:\n    top_k = 20\n\nif minimum_score < 0:\n    minimum_score = 0.0\nif minimum_score > 1:\n    minimum_score = 1.0\n\nallowed_access = {\"public\", \"internal\", \"confidential\", \"restricted\"}\nif access_level not in allowed_access:\n    raise ValueError(\"Invalid access_level: \" + access_level)\n\nreturn [{\n    \"json\": {\n        \"query\": query,\n        \"access_level\": access_level,\n        \"document_category\": document_category,\n        \"top_k\": top_k,\n        \"minimum_score\": minimum_score,\n        \"conversation_id\": conversation_id,\n        \"request_id\": request_id,\n        \"retrieval_started_at\": \"\",\n        \"retrieval_status\": \"validated\"\n    }\n}]",
+        "mode": "runOnceForAllItems"
+      }
+    },
+    {
+      "id": "930acf4d-d3e1-41ac-a575-7efe85d34045",
+      "name": "03 Add Retrieval Timestamp",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -1140,
+        0
+      ],
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "65c44af5-9bb0-438d-beb5-fd3b48dd2b97",
+              "name": "query",
+              "value": "={{ $json.query }}",
+              "type": "string"
+            },
+            {
+              "id": "5c6ed091-1cc7-4b19-8731-1b0a0fa4f6c1",
+              "name": "access_level",
+              "value": "={{ $json.access_level }}",
+              "type": "string"
+            },
+            {
+              "id": "302cdfd3-2490-4512-89f9-8452f031893e",
+              "name": "document_category",
+              "value": "={{ $json.document_category }}",
+              "type": "string"
+            },
+            {
+              "id": "41c01cfd-4030-4ec2-b271-ddbd555776fd",
+              "name": "top_k",
+              "value": "={{ $json.top_k }}",
+              "type": "number"
+            },
+            {
+              "id": "a29bd720-56d9-42b7-8aca-7b12067a1445",
+              "name": "minimum_score",
+              "value": "={{ $json.minimum_score }}",
+              "type": "number"
+            },
+            {
+              "id": "81d649df-2f78-4782-88bb-a186645ad83e",
+              "name": "conversation_id",
+              "value": "={{ $json.conversation_id }}",
+              "type": "string"
+            },
+            {
+              "id": "ab037040-8785-48a3-a4ce-3f9d2ee19d54",
+              "name": "request_id",
+              "value": "={{ $json.request_id }}",
+              "type": "string"
+            },
+            {
+              "id": "fad77231-c46b-4906-af46-5b9ab9528b93",
+              "name": "retrieval_started_at",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "2610c631-64ab-4b58-b83f-c16a2d07add6",
+      "name": "04 Retrieve Candidate Passages",
+      "type": "@n8n/n8n-nodes-langchain.vectorStorePGVector",
+      "typeVersion": 1.3,
+      "position": [
+        -900,
+        -80
+      ],
+      "parameters": {
+        "mode": "load",
+        "prompt": "={{ $('03 Add Retrieval Timestamp').first().json.query }}",
+        "topK": "={{ $('03 Add Retrieval Timestamp').first().json.top_k }}",
+        "tableName": {
+          "__rl": true,
+          "value": "vector_documents",
+          "mode": "list",
+          "cachedResultName": "vector_documents"
+        },
+        "options": {
+          "schemaName": "knowledge"
+        }
+      }
+    },
+    {
+      "id": "aed44bb2-60dc-4969-b9c8-36c4eae02c55",
+      "name": "04A Gemini Query Embeddings",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -900,
+        180
+      ],
+      "parameters": {
+        "modelName": "models/gemini-embedding-001"
+      }
+    },
+    {
+      "id": "4c4a1478-407d-4970-9b28-38414d60b5ac",
+      "name": "05 Normalise Candidate Passages",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -660,
+        -80
+      ],
+      "parameters": {
+        "language": "python",
+        "pythonCode": "output_items = []\n\ndef clean(value):\n    if value is None:\n        return \"\"\n    return str(value).strip()\n\nfor index, item in enumerate(_items):\n    data = item.get(\"json\", {})\n\n    # PGVector output shapes vary slightly by n8n version.\n    document = data.get(\"document\")\n    if isinstance(document, dict):\n        page_content = document.get(\"pageContent\") or document.get(\"page_content\") or \"\"\n        metadata = document.get(\"metadata\") or {}\n    else:\n        page_content = (\n            data.get(\"pageContent\")\n            or data.get(\"page_content\")\n            or data.get(\"content\")\n            or \"\"\n        )\n        metadata = data.get(\"metadata\") or {}\n\n    if not isinstance(metadata, dict):\n        metadata = {}\n\n    nested = metadata.get(\"metadata\")\n    if not isinstance(nested, dict):\n        nested = {}\n\n    def meta(name):\n        return metadata.get(name) or nested.get(name)\n\n    score_value = (\n        data.get(\"score\")\n        or data.get(\"similarity\")\n        or data.get(\"distance\")\n        or 0\n    )\n\n    try:\n        score = float(score_value)\n    except Exception:\n        score = 0.0\n\n    document_id = clean(meta(\"document_id\"))\n    drive_file_id = clean(meta(\"drive_file_id\"))\n    document_name = clean(meta(\"document_name\"))\n    category = clean(meta(\"document_category\")).lower()\n    access_level = clean(meta(\"access_level\")).lower()\n    version = clean(meta(\"document_version\"))\n    source_uri = clean(meta(\"source_uri\"))\n    checksum = clean(meta(\"checksum\"))\n\n    output_items.append({\n        \"json\": {\n            \"candidate_index\": index + 1,\n            \"page_content\": clean(page_content),\n            \"retrieval_score\": score,\n            \"document_id\": document_id,\n            \"drive_file_id\": drive_file_id,\n            \"document_name\": document_name,\n            \"document_category\": category,\n            \"access_level\": access_level,\n            \"document_version\": version,\n            \"source_uri\": source_uri,\n            \"checksum\": checksum,\n            \"raw_metadata\": metadata\n        }\n    })\n\nreturn output_items",
+        "mode": "runOnceForAllItems"
+      }
+    },
+    {
+      "id": "fec9b3b3-0ca3-4b78-b5ea-877c882e851a",
+      "name": "06 Remove Empty Candidates",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -440,
+        -80
+      ],
+      "parameters": {
+        "language": "python",
+        "pythonCode": "output_items = []\n\nrequest = {\n    \"access_level\": \"\",\n    \"document_category\": \"\",\n    \"minimum_score\": 0.0\n}\n\n# These values are stamped onto every output through expressions later.\nfor item in _items:\n    data = item.get(\"json\", {})\n\n    if not str(data.get(\"document_id\") or \"\").strip():\n        continue\n    if not str(data.get(\"page_content\") or \"\").strip():\n        continue\n\n    output_items.append({\"json\": data})\n\nreturn output_items",
+        "mode": "runOnceForAllItems"
+      }
+    },
+    {
+      "id": "94422c1a-f1b0-4fe9-85c1-75281f48ff96",
+      "name": "07 Attach Retrieval Filters",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -220,
+        -80
+      ],
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "59eb0d2a-767f-452a-806d-4ecc7cfe6c34",
+              "name": "candidate_index",
+              "value": "={{ $json.candidate_index }}",
+              "type": "number"
+            },
+            {
+              "id": "c3d063aa-14bf-48fd-b9a7-317bc03f9502",
+              "name": "page_content",
+              "value": "={{ $json.page_content }}",
+              "type": "string"
+            },
+            {
+              "id": "90c593de-3452-4f61-87a8-4797c3373ec0",
+              "name": "retrieval_score",
+              "value": "={{ Number($json.retrieval_score || 0) }}",
+              "type": "number"
+            },
+            {
+              "id": "f16e4660-4e39-4cff-9794-1cbb33851eb3",
+              "name": "document_id",
+              "value": "={{ $json.document_id }}",
+              "type": "string"
+            },
+            {
+              "id": "42947515-3bd4-4f8a-8387-b4a09a1cf55b",
+              "name": "drive_file_id",
+              "value": "={{ $json.drive_file_id }}",
+              "type": "string"
+            },
+            {
+              "id": "94d9c390-3a0c-4648-9044-5e6757e80d39",
+              "name": "document_name",
+              "value": "={{ $json.document_name }}",
+              "type": "string"
+            },
+            {
+              "id": "c153b701-74f4-4fac-b0b5-ce2986e86615",
+              "name": "document_category",
+              "value": "={{ $json.document_category }}",
+              "type": "string"
+            },
+            {
+              "id": "f478e34c-22a2-4ef6-94ff-8f06602ebfb3",
+              "name": "access_level",
+              "value": "={{ $json.access_level }}",
+              "type": "string"
+            },
+            {
+              "id": "31b1c81b-c280-48fc-b4e0-1fac2217e2ae",
+              "name": "document_version",
+              "value": "={{ $json.document_version }}",
+              "type": "string"
+            },
+            {
+              "id": "d342f3e6-a5e7-4dab-9a46-ed951c48a8f8",
+              "name": "source_uri",
+              "value": "={{ $json.source_uri }}",
+              "type": "string"
+            },
+            {
+              "id": "cfc5bb11-fe4b-4593-a521-e5d446e0a8d0",
+              "name": "checksum",
+              "value": "={{ $json.checksum }}",
+              "type": "string"
+            },
+            {
+              "id": "1385de0d-f368-4255-9fd4-76abbf9834af",
+              "name": "requested_access_level",
+              "value": "={{ $('03 Add Retrieval Timestamp').first().json.access_level }}",
+              "type": "string"
+            },
+            {
+              "id": "b9a90b5a-d321-46bf-a85c-a3565b064c48",
+              "name": "requested_category",
+              "value": "={{ $('03 Add Retrieval Timestamp').first().json.document_category }}",
+              "type": "string"
+            },
+            {
+              "id": "0a01c40c-ec22-450a-9779-e8977d0dd3c8",
+              "name": "minimum_score",
+              "value": "={{ $('03 Add Retrieval Timestamp').first().json.minimum_score }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "53ba27b6-c67c-4172-8cdf-7d0fe090c3ac",
+      "name": "08 Loop Over Candidates",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        20,
+        -80
+      ],
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      }
+    },
+    {
+      "id": "ebac53d4-794e-40e1-a483-31e39d4494e9",
+      "name": "09 Verify Active Registry Document",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        260,
+        -80
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n    document_id::text AS registry_document_id,\n    document_name AS registry_document_name,\n    drive_file_id AS registry_drive_file_id,\n    document_category AS registry_document_category,\n    access_level AS registry_access_level,\n    status AS registry_status,\n    version AS registry_version,\n    source_uri AS registry_source_uri,\n    checksum AS registry_checksum,\n    ingested_at AS registry_ingested_at,\n    updated_at AS registry_updated_at\nFROM knowledge.documents\nWHERE document_id = $1::uuid\n  AND status = 'active'\nLIMIT 1;",
+        "options": {
+          "queryReplacement": "={{ [String($json.document_id)] }}"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "c13385b0-bd95-42e6-bcc8-35c5306fd2c5",
+      "name": "10 Merge Candidate and Registry",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        500,
+        -80
+      ],
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      }
+    },
+    {
+      "id": "364391b9-6c78-487d-9559-b15ac1f60f03",
+      "name": "11 Apply Registry and Access Filters",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        740,
+        -80
+      ],
+      "parameters": {
+        "language": "python",
+        "pythonCode": "data = _items[0][\"json\"]\n\ndef clean(value):\n    if value is None:\n        return \"\"\n    return str(value).strip()\n\nregistry_id = clean(data.get(\"registry_document_id\"))\nif not registry_id:\n    return []\n\nrequested_category = clean(data.get(\"requested_category\")).lower()\ncandidate_category = clean(\n    data.get(\"registry_document_category\")\n    or data.get(\"document_category\")\n).lower()\n\nif requested_category and candidate_category != requested_category:\n    return []\n\nrequested_access = clean(data.get(\"requested_access_level\")).lower()\ncandidate_access = clean(\n    data.get(\"registry_access_level\")\n    or data.get(\"access_level\")\n).lower()\n\n# Conservative access policy:\n# public request -> public only\n# internal request -> public or internal\n# confidential request -> public, internal or confidential\n# restricted request -> all levels\nrank = {\n    \"public\": 0,\n    \"internal\": 1,\n    \"confidential\": 2,\n    \"restricted\": 3\n}\n\nif candidate_access not in rank or requested_access not in rank:\n    return []\n\nif rank[candidate_access] > rank[requested_access]:\n    return []\n\nscore = data.get(\"retrieval_score\", 0)\nminimum_score = data.get(\"minimum_score\", 0)\n\ntry:\n    score = float(score)\nexcept Exception:\n    score = 0.0\n\ntry:\n    minimum_score = float(minimum_score)\nexcept Exception:\n    minimum_score = 0.0\n\nif score < minimum_score:\n    return []\n\nreturn [{\"json\": {\n    **data,\n    \"document_id\": registry_id,\n    \"document_name\": clean(\n        data.get(\"registry_document_name\")\n        or data.get(\"document_name\")\n    ),\n    \"drive_file_id\": clean(\n        data.get(\"registry_drive_file_id\")\n        or data.get(\"drive_file_id\")\n    ),\n    \"document_category\": candidate_category,\n    \"access_level\": candidate_access,\n    \"document_version\": clean(\n        data.get(\"registry_version\")\n        or data.get(\"document_version\")\n    ),\n    \"source_uri\": clean(\n        data.get(\"registry_source_uri\")\n        or data.get(\"source_uri\")\n    ),\n    \"checksum\": clean(\n        data.get(\"registry_checksum\")\n        or data.get(\"checksum\")\n    ),\n    \"registry_status\": \"active\",\n    \"candidate_authorized\": True\n}}]",
+        "mode": "runOnceForAllItems"
+      }
+    },
+    {
+      "id": "23be4fc0-9d6e-4e33-8c08-4b43ba338b2c",
+      "name": "12 Aggregate Approved Passages",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        260,
+        -360
+      ],
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "approved_passages",
+        "options": {}
+      }
+    },
+    {
+      "id": "f2ffd963-f77d-4792-9193-2b4e6bed6d03",
+      "name": "13 Build Evidence Package",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        -360
+      ],
+      "parameters": {
+        "language": "python",
+        "pythonCode": "data = _items[0].get(\"json\", {})\npassages = data.get(\"approved_passages\", [])\n\nif not isinstance(passages, list):\n    passages = []\n\ndef clean(value):\n    if value is None:\n        return \"\"\n    return str(value).strip()\n\n# Sort high-to-low when the returned value behaves like similarity.\n# For installations returning distance instead, adjust the vector node or\n# change this sort after inspecting one execution.\npassages.sort(\n    key=lambda x: float(x.get(\"retrieval_score\") or 0),\n    reverse=True\n)\n\nevidence = []\nsource_registry = []\nseen_sources = {}\n\nfor index, passage in enumerate(passages):\n    if not isinstance(passage, dict):\n        continue\n\n    doc_id = clean(passage.get(\"document_id\"))\n    if not doc_id:\n        continue\n\n    if doc_id not in seen_sources:\n        label = \"S\" + str(len(seen_sources) + 1)\n        seen_sources[doc_id] = label\n        source_registry.append({\n            \"source_id\": label,\n            \"document_id\": doc_id,\n            \"document_name\": clean(passage.get(\"document_name\")),\n            \"drive_file_id\": clean(passage.get(\"drive_file_id\")),\n            \"document_category\": clean(passage.get(\"document_category\")),\n            \"access_level\": clean(passage.get(\"access_level\")),\n            \"document_version\": clean(passage.get(\"document_version\")),\n            \"source_uri\": clean(passage.get(\"source_uri\")),\n            \"checksum\": clean(passage.get(\"checksum\")),\n            \"registry_status\": \"active\"\n        })\n\n    source_id = seen_sources[doc_id]\n\n    evidence.append({\n        \"evidence_id\": \"E\" + str(len(evidence) + 1),\n        \"source_id\": source_id,\n        \"document_id\": doc_id,\n        \"document_name\": clean(passage.get(\"document_name\")),\n        \"document_category\": clean(passage.get(\"document_category\")),\n        \"access_level\": clean(passage.get(\"access_level\")),\n        \"document_version\": clean(passage.get(\"document_version\")),\n        \"source_uri\": clean(passage.get(\"source_uri\")),\n        \"page_content\": clean(passage.get(\"page_content\")),\n        \"retrieval_score\": passage.get(\"retrieval_score\"),\n        \"candidate_index\": passage.get(\"candidate_index\")\n    })\n\nreturn [{\n    \"json\": {\n        \"query\": \"\",\n        \"retrieval_status\": \"evidence_found\" if evidence else \"no_evidence_found\",\n        \"evidence_count\": len(evidence),\n        \"source_count\": len(source_registry),\n        \"evidence\": evidence,\n        \"source_registry\": source_registry,\n        \"known_data_gaps\": [] if evidence else [\n            \"No active and authorised document passages matched the retrieval request.\"\n        ],\n        \"grounding_required\": True\n    }\n}]",
+        "mode": "runOnceForAllItems"
+      }
+    },
+    {
+      "id": "7fc7b381-9899-4774-8ae6-95f1c122df02",
+      "name": "14 Restore Request Context",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        740,
+        -360
+      ],
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "5bda99a7-5f82-4fc2-bd6f-63d0be1e918f",
+              "name": "query",
+              "value": "={{ $('03 Add Retrieval Timestamp').first().json.query }}",
+              "type": "string"
+            },
+            {
+              "id": "1955ba43-00c5-4510-b3c8-bf14e6958561",
+              "name": "request_id",
+              "value": "={{ $('03 Add Retrieval Timestamp').first().json.request_id }}",
+              "type": "string"
+            },
+            {
+              "id": "88b95dc8-9c5b-46e4-8684-1097c5dc7bbb",
+              "name": "conversation_id",
+              "value": "={{ $('03 Add Retrieval Timestamp').first().json.conversation_id }}",
+              "type": "string"
+            },
+            {
+              "id": "ccf1c18b-cc27-470e-83a1-31ba8ffa8c77",
+              "name": "requested_access_level",
+              "value": "={{ $('03 Add Retrieval Timestamp').first().json.access_level }}",
+              "type": "string"
+            },
+            {
+              "id": "a7cbf97f-6a00-452b-ac2a-331ab75a6d6f",
+              "name": "requested_document_category",
+              "value": "={{ $('03 Add Retrieval Timestamp').first().json.document_category }}",
+              "type": "string"
+            },
+            {
+              "id": "5818f911-8154-4270-a497-26e97db42116",
+              "name": "top_k",
+              "value": "={{ $('03 Add Retrieval Timestamp').first().json.top_k }}",
+              "type": "number"
+            },
+            {
+              "id": "b4525f82-5a94-4797-b6cc-53d70bdeb69c",
+              "name": "minimum_score",
+              "value": "={{ $('03 Add Retrieval Timestamp').first().json.minimum_score }}",
+              "type": "number"
+            },
+            {
+              "id": "87647acd-cda7-4a1b-b08d-f5c7644d724b",
+              "name": "retrieval_status",
+              "value": "={{ $json.retrieval_status }}",
+              "type": "string"
+            },
+            {
+              "id": "9884ef9c-30da-4cbc-a918-4570615872ab",
+              "name": "evidence_count",
+              "value": "={{ $json.evidence_count }}",
+              "type": "number"
+            },
+            {
+              "id": "e9d98ebe-1b1f-4ea6-af66-5160cf301226",
+              "name": "source_count",
+              "value": "={{ $json.source_count }}",
+              "type": "number"
+            },
+            {
+              "id": "652282ea-37d4-43dd-865c-11f9bdedc6fc",
+              "name": "evidence",
+              "value": "={{ $json.evidence }}",
+              "type": "array"
+            },
+            {
+              "id": "41308477-5e50-40b7-b1e5-e5cfcbb6d0a5",
+              "name": "source_registry",
+              "value": "={{ $json.source_registry }}",
+              "type": "array"
+            },
+            {
+              "id": "b789defa-72d4-4a44-b9cd-d07de2e47794",
+              "name": "known_data_gaps",
+              "value": "={{ $json.known_data_gaps }}",
+              "type": "array"
+            },
+            {
+              "id": "5bac924c-d1fe-44f8-b820-5448c8a09fa8",
+              "name": "grounding_required",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "13ef4272-faf0-49fe-8d6d-af6b348c1c6d",
+              "name": "retrieval_started_at",
+              "value": "={{ $('03 Add Retrieval Timestamp').first().json.retrieval_started_at }}",
+              "type": "string"
+            },
+            {
+              "id": "8f9f873a-15db-4880-9160-9aad7afb0ae4",
+              "name": "retrieval_completed_at",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "3d017cb9-ae4f-4e9a-b452-b45d2b5d06d9",
+      "name": "15 Record Retrieval Audit",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        980,
+        -360
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO audit.knowledge_retrieval_events (\n    workflow_execution_id,\n    request_id,\n    conversation_id,\n    query_text,\n    requested_access_level,\n    requested_document_category,\n    requested_top_k,\n    minimum_score,\n    retrieval_status,\n    evidence_count,\n    source_count,\n    source_registry,\n    evidence_summary,\n    started_at,\n    completed_at\n)\nVALUES (\n    $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::jsonb,$13::jsonb,\n    $14::timestamptz,$15::timestamptz\n)\nRETURNING retrieval_event_id::text AS retrieval_event_id;",
+        "options": {
+          "queryReplacement": "={{ [String($execution.id),String($json.request_id || ''),String($json.conversation_id || ''),String($json.query),String($json.requested_access_level),String($json.requested_document_category || ''),Number($json.top_k),Number($json.minimum_score),String($json.retrieval_status),Number($json.evidence_count),Number($json.source_count),JSON.stringify($json.source_registry || []),JSON.stringify(($json.evidence || []).map(e => ({evidence_id:e.evidence_id,source_id:e.source_id,document_id:e.document_id,retrieval_score:e.retrieval_score}))),String($json.retrieval_started_at),String($json.retrieval_completed_at)] }}"
+        }
+      }
+    },
+    {
+      "id": "3245823e-67f4-4162-a296-e0842f2d43e2",
+      "name": "16 Merge Evidence and Audit",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1220,
+        -360
+      ],
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      }
+    },
+    {
+      "id": "b00d0c44-63c3-41c3-bd74-26578e0985f1",
+      "name": "17 Return Knowledge Evidence",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1460,
+        -360
+      ],
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f264f271-ee99-4981-bf77-7a28e5a00bf4",
+              "name": "success",
+              "value": "={{ $('14 Restore Request Context').first().json.retrieval_status === 'evidence_found' }}",
+              "type": "boolean"
+            },
+            {
+              "id": "18bd1328-09eb-4ec0-8c6b-f53ef7cd7e54",
+              "name": "status",
+              "value": "={{ $('14 Restore Request Context').first().json.retrieval_status }}",
+              "type": "string"
+            },
+            {
+              "id": "3bb6dc43-059c-4c9b-8f6e-887781e0e7e7",
+              "name": "request_id",
+              "value": "={{ $('14 Restore Request Context').first().json.request_id }}",
+              "type": "string"
+            },
+            {
+              "id": "adad2bf4-b2da-4062-bc45-c54528e4e89a",
+              "name": "conversation_id",
+              "value": "={{ $('14 Restore Request Context').first().json.conversation_id }}",
+              "type": "string"
+            },
+            {
+              "id": "a06c9f54-f257-47c4-8bcb-4d17bce1b0c1",
+              "name": "query",
+              "value": "={{ $('14 Restore Request Context').first().json.query }}",
+              "type": "string"
+            },
+            {
+              "id": "311f31d9-6ba3-41cb-93c3-41031f3e46f7",
+              "name": "evidence_count",
+              "value": "={{ $('14 Restore Request Context').first().json.evidence_count }}",
+              "type": "number"
+            },
+            {
+              "id": "711e24e1-df17-4010-ad13-f5a0888117ed",
+              "name": "source_count",
+              "value": "={{ $('14 Restore Request Context').first().json.source_count }}",
+              "type": "number"
+            },
+            {
+              "id": "3ddb9f6f-09d2-4deb-a1b9-6df8c2aaf6e3",
+              "name": "evidence",
+              "value": "={{ $('14 Restore Request Context').first().json.evidence }}",
+              "type": "array"
+            },
+            {
+              "id": "01ad3f80-1c6d-4263-82a5-5279ee1f3415",
+              "name": "source_registry",
+              "value": "={{ $('14 Restore Request Context').first().json.source_registry }}",
+              "type": "array"
+            },
+            {
+              "id": "4f40bcf5-6ebb-4820-88bd-f485f48a9510",
+              "name": "known_data_gaps",
+              "value": "={{ $('14 Restore Request Context').first().json.known_data_gaps }}",
+              "type": "array"
+            },
+            {
+              "id": "2354d39a-1a08-403c-a6d5-2c796d19bcd1",
+              "name": "grounding_required",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "483f4796-f684-4db1-9b8a-c9f55a565047",
+              "name": "retrieval_event_id",
+              "value": "={{ $json.retrieval_event_id }}",
+              "type": "string"
+            },
+            {
+              "id": "51803285-0486-40ce-9339-e199908802e2",
+              "name": "retrieval_started_at",
+              "value": "={{ $('14 Restore Request Context').first().json.retrieval_started_at }}",
+              "type": "string"
+            },
+            {
+              "id": "9307ae72-1d7b-4653-9773-c7d9f8b98729",
+              "name": "retrieval_completed_at",
+              "value": "={{ $('14 Restore Request Context').first().json.retrieval_completed_at }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "58901e42-985d-4ff2-94ce-74b03d6dea67",
+      "name": "IMPORTANT \u2014 Configure After Import",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -1600,
+        -560
+      ],
+      "parameters": {
+        "content": "## Knowledge Retrieval \u2014 Fresh Overhaul\n\nAfter importing:\n\n1. Select the Postgres credential on Nodes 04, 09 and 15.\n2. Select the Gemini credential on Node 04A.\n3. Confirm Node 04 uses:\n   - Schema: knowledge\n   - Table: vector_documents\n   - Mode: Get Many / Load\n4. Inspect one Node 04 execution. If your n8n version returns distance rather than similarity, adjust score interpretation in Node 13.\n5. Confirm Loop outputs:\n   - loop -> Node 09\n   - done -> Node 12\n6. Metadata may be direct or nested under metadata.metadata; Node 05 supports both.\n7. Only active registry documents survive Node 09.\n8. Access hierarchy:\n   public < internal < confidential < restricted.",
+        "height": 400,
+        "width": 600
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "01 Knowledge Retrieval Input": {
+      "main": [
+        [
+          {
+            "node": "02 Validate Retrieval Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "02 Validate Retrieval Request": {
+      "main": [
+        [
+          {
+            "node": "03 Add Retrieval Timestamp",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "03 Add Retrieval Timestamp": {
+      "main": [
+        [
+          {
+            "node": "04 Retrieve Candidate Passages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "04 Retrieve Candidate Passages": {
+      "main": [
+        [
+          {
+            "node": "05 Normalise Candidate Passages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "05 Normalise Candidate Passages": {
+      "main": [
+        [
+          {
+            "node": "06 Remove Empty Candidates",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "06 Remove Empty Candidates": {
+      "main": [
+        [
+          {
+            "node": "07 Attach Retrieval Filters",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "07 Attach Retrieval Filters": {
+      "main": [
+        [
+          {
+            "node": "08 Loop Over Candidates",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "08 Loop Over Candidates": {
+      "main": [
+        [
+          {
+            "node": "12 Aggregate Approved Passages",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "09 Verify Active Registry Document",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "10 Merge Candidate and Registry",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "09 Verify Active Registry Document": {
+      "main": [
+        [
+          {
+            "node": "10 Merge Candidate and Registry",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "10 Merge Candidate and Registry": {
+      "main": [
+        [
+          {
+            "node": "11 Apply Registry and Access Filters",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "11 Apply Registry and Access Filters": {
+      "main": [
+        [
+          {
+            "node": "08 Loop Over Candidates",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "12 Aggregate Approved Passages": {
+      "main": [
+        [
+          {
+            "node": "13 Build Evidence Package",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "13 Build Evidence Package": {
+      "main": [
+        [
+          {
+            "node": "14 Restore Request Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "14 Restore Request Context": {
+      "main": [
+        [
+          {
+            "node": "15 Record Retrieval Audit",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "16 Merge Evidence and Audit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "15 Record Retrieval Audit": {
+      "main": [
+        [
+          {
+            "node": "16 Merge Evidence and Audit",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "16 Merge Evidence and Audit": {
+      "main": [
+        [
+          {
+            "node": "17 Return Knowledge Evidence",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "04A Gemini Query Embeddings": {
+      "ai_embedding": [
+        [
+          {
+            "node": "04 Retrieve Candidate Passages",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "versionId": "4e94abb6-dae9-4810-b0a2-e95ea5dc0248",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

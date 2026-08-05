@@ -1,0 +1,1097 @@
+{
+  "name": "Boardroom AI v2 — Telegram Gateway — Fresh Overhaul",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "id": "947562b3-cc7d-4455-89bb-12043d6b3165",
+      "name": "01 Telegram Trigger",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        2048,
+        2688
+      ],
+      "webhookId": "1f693c53-0fc8-45a1-b1c5-ae87ed876716",
+      "credentials": {
+        "telegramApi": {
+          "id": "09G3AzlZNfSiZVUf",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "language": "pythonNative",
+        "pythonCode": "data = _items[0][\"json\"]\n\nmessage = data.get(\"message\") or {}\nchat = message.get(\"chat\") or {}\nsender = message.get(\"from\") or {}\n\ntext = message.get(\"text\")\nif text is None:\n    text = message.get(\"caption\")\n\ndef clean(value):\n    if value is None:\n        return \"\"\n    return str(value).strip()\n\nchat_id = clean(chat.get(\"id\"))\ntelegram_user_id = clean(sender.get(\"id\"))\nusername = clean(sender.get(\"username\"))\nfirst_name = clean(sender.get(\"first_name\"))\nlast_name = clean(sender.get(\"last_name\"))\nfull_name = (first_name + \" \" + last_name).strip() or username or \"Telegram User\"\nquery = clean(text)\n\nif not chat_id:\n    raise ValueError(\"Telegram chat_id is missing\")\n\nreturn [{\n    \"json\": {\n        \"chat_id\": chat_id,\n        \"telegram_user_id\": telegram_user_id or chat_id,\n        \"telegram_username\": username,\n        \"user_name\": full_name,\n        \"query\": query,\n        \"message_id\": clean(message.get(\"message_id\")),\n        \"message_date\": message.get(\"date\"),\n        \"chat_type\": clean(chat.get(\"type\")),\n        \"raw_update\": data\n    }\n}]"
+      },
+      "id": "4a023339-8863-4bdf-8141-fe9b4e196ca3",
+      "name": "02 Extract Telegram Message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2256,
+        2688
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "278aee97-ac72-47d3-acfd-e358c62a37b2",
+              "leftValue": "={{ Boolean($json.query) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "6364c611-28dd-48f0-9f71-fbf17fa3d0ba",
+      "name": "03 Has Text Query?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2480,
+        2688
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chat_id }}",
+        "text": "Please send a text message so I can process your request.",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "25bcf264-905d-4b0d-a174-e961c17f1f2e",
+      "name": "04A Send Unsupported Message Reply",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2720,
+        2896
+      ],
+      "webhookId": "ca927ca7-e697-4cb5-9ef9-95ed2f1fad28",
+      "credentials": {
+        "telegramApi": {
+          "id": "09G3AzlZNfSiZVUf",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n    telegram_user_id,\n    display_name,\n    access_level,\n    default_document_category,\n    default_response_style,\n    default_citation_style,\n    is_active\nFROM boardroom.telegram_users\nWHERE telegram_user_id = $1\nLIMIT 1;",
+        "options": {
+          "queryReplacement": "={{ [String($json.telegram_user_id)] }}"
+        }
+      },
+      "id": "8c09b0bd-1970-4a90-ab44-14f6a4d053b3",
+      "name": "04B Lookup Telegram User Access",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        2720,
+        2608
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "postgres": {
+          "id": "53aRDZcENaiCtRwT",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "3a644000-87d8-408a-bd34-e72b05b611eb",
+              "name": "chat_id",
+              "value": "={{ $('02 Extract Telegram Message').first().json.chat_id }}",
+              "type": "string"
+            },
+            {
+              "id": "12fcdadc-f44d-4578-95e8-c28c906582a9",
+              "name": "telegram_user_id",
+              "value": "={{ $('02 Extract Telegram Message').first().json.telegram_user_id }}",
+              "type": "string"
+            },
+            {
+              "id": "abb113ce-77c5-4c7c-93f6-b31d437f2183",
+              "name": "telegram_username",
+              "value": "={{ $('02 Extract Telegram Message').first().json.telegram_username }}",
+              "type": "string"
+            },
+            {
+              "id": "c683568d-e382-47d7-a37f-b1d5d7dd9148",
+              "name": "user_name",
+              "value": "={{ $json.display_name || $('02 Extract Telegram Message').first().json.user_name }}",
+              "type": "string"
+            },
+            {
+              "id": "bb8dcf35-1d5a-4c5c-be3b-ebbe502dad5d",
+              "name": "query",
+              "value": "={{ $('02 Extract Telegram Message').first().json.query }}",
+              "type": "string"
+            },
+            {
+              "id": "f43c3845-b968-4455-9e87-561997e2b5f3",
+              "name": "telegram_message_id",
+              "value": "={{ $('02 Extract Telegram Message').first().json.message_id }}",
+              "type": "string"
+            },
+            {
+              "id": "f7943846-765b-4d02-9c81-38b4de46135c",
+              "name": "chat_type",
+              "value": "={{ $('02 Extract Telegram Message').first().json.chat_type }}",
+              "type": "string"
+            },
+            {
+              "id": "7a0d57d1-c855-43a4-8140-6a0776db9d83",
+              "name": "access_level",
+              "value": "={{ $json.access_level || 'internal' }}",
+              "type": "string"
+            },
+            {
+              "id": "35759003-869e-4822-9f8d-8336843594d4",
+              "name": "document_category",
+              "value": "={{ $json.default_document_category || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "c44b2c3e-2cc1-4e13-b930-440fb879e286",
+              "name": "response_style",
+              "value": "={{ $json.default_response_style || 'concise' }}",
+              "type": "string"
+            },
+            {
+              "id": "f52f7960-0d4e-488c-b675-12c3bf0b9dde",
+              "name": "citation_style",
+              "value": "={{ $json.default_citation_style || 'sources_only' }}",
+              "type": "string"
+            },
+            {
+              "id": "46f0acb7-d6b9-49fe-9074-766509c863aa",
+              "name": "is_active",
+              "value": "={{ $json.is_active === undefined ? true : Boolean($json.is_active) }}",
+              "type": "boolean"
+            },
+            {
+              "id": "626e3695-6974-4ec8-9e26-642525693430",
+              "name": "conversation_id",
+              "value": "={{ 'telegram-' + $('02 Extract Telegram Message').first().json.chat_id }}",
+              "type": "string"
+            },
+            {
+              "id": "e714c322-f7bc-4445-bfdc-d17096a40eeb",
+              "name": "request_id",
+              "value": "={{ 'tg-' + $('02 Extract Telegram Message').first().json.chat_id + '-' + $('02 Extract Telegram Message').first().json.message_id }}",
+              "type": "string"
+            },
+            {
+              "id": "248d7f51-15c1-4ab1-a79b-b299e701c5a2",
+              "name": "gateway_started_at",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            },
+            {
+              "id": "641d541d-5505-4784-bdf4-a555f45b29a1",
+              "name": "agent_name",
+              "value": "={{ $json.agent_name || 'Boardroom Specialist' }}",
+              "type": "string"
+            },
+            {
+              "id": "e98c4ec7-54cc-40d8-b553-68cc6eaf8132",
+              "name": "agent_role",
+              "value": "={{ $json.agent_role || 'Internal knowledge specialist' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "563388c2-b57f-495f-8d73-08307396f21d",
+      "name": "05 Restore Telegram Request Context",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2960,
+        2608
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "275289fe-59d8-46fe-a621-a998cf62b555",
+              "leftValue": "={{ $json.is_active }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "26b12551-4442-4a74-853d-1b1622396c70",
+      "name": "06 Telegram User Active?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3200,
+        2608
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chat_id }}",
+        "text": "Your Boardroom AI access is currently inactive. Please contact an administrator.",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "63841184-e654-4225-b413-ec803b435a68",
+      "name": "07A Send Access Denied",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        3440,
+        2864
+      ],
+      "webhookId": "96d36ed1-6f46-4570-ba39-b85c157d5f13",
+      "credentials": {
+        "telegramApi": {
+          "id": "09G3AzlZNfSiZVUf",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "sendChatAction",
+        "chatId": "={{ $json.chat_id }}"
+      },
+      "id": "73147c3f-6063-437a-9880-9cf5e4eb0f5f",
+      "name": "07B Send Typing Action",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        3440,
+        2528
+      ],
+      "webhookId": "503f11b9-2683-426e-b693-b728ffe377a0",
+      "credentials": {
+        "telegramApi": {
+          "id": "09G3AzlZNfSiZVUf",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "WVar144EHhHmusQj",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/WVar144EHhHmusQj",
+          "cachedResultName": "Boardroom AI v2 — Orchestrator — Fresh Overhaul"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "query": "={{ $('05 Restore Telegram Request Context').first().json.query }}",
+            "user_id": "={{ $('05 Restore Telegram Request Context').first().json.telegram_user_id }}",
+            "user_name": "={{ $('05 Restore Telegram Request Context').first().json.user_name }}",
+            "conversation_id": "={{ $('05 Restore Telegram Request Context').first().json.conversation_id }}",
+            "request_id": "={{ $('05 Restore Telegram Request Context').first().json.request_id }}",
+            "access_level": "={{ $('05 Restore Telegram Request Context').first().json.access_level }}",
+            "document_category": "={{ $('05 Restore Telegram Request Context').first().json.document_category }}",
+            "channel": "={{ 'telegram' }}",
+            "agent_name": "={{ $('05 Restore Telegram Request Context').first().json.agent_name }}",
+            "agent_role": "={{ $('05 Restore Telegram Request Context').first().json.agent_role }}",
+            "response_style": "={{ $('05 Restore Telegram Request Context').first().json.response_style }}",
+            "citation_style": "={{ $('05 Restore Telegram Request Context').first().json.citation_style }}",
+            "top_k": "={{ 8 }}",
+            "minimum_score": "={{ 0 }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "query",
+              "displayName": "query",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "user_id",
+              "displayName": "user_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "user_name",
+              "displayName": "user_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "channel",
+              "displayName": "channel",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "conversation_id",
+              "displayName": "conversation_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "request_id",
+              "displayName": "request_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "access_level",
+              "displayName": "access_level",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "document_category",
+              "displayName": "document_category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "agent_name",
+              "displayName": "agent_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "agent_role",
+              "displayName": "agent_role",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "response_style",
+              "displayName": "response_style",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "citation_style",
+              "displayName": "citation_style",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "top_k",
+              "displayName": "top_k",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "number",
+              "removed": false
+            },
+            {
+              "id": "minimum_score",
+              "displayName": "minimum_score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "number",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "995ce0b9-70a9-4325-b70c-e93390ec5720",
+      "name": "08 Call Boardroom Orchestrator",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        3680,
+        2528
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "language": "pythonNative",
+        "pythonCode": "data = _items[0][\"json\"]\n\nanswer = str(\n    data.get(\"answer\")\n    or \"I could not process the request. Please try again later.\"\n).strip()\n\n# Telegram's practical text limit is 4096 characters.\n# Use a lower ceiling and split on paragraph/newline boundaries.\nlimit = 3800\nchunks = []\nremaining = answer\n\nwhile len(remaining) > limit:\n    split_at = remaining.rfind(\"\\n\\n\", 0, limit)\n    if split_at < 1000:\n        split_at = remaining.rfind(\"\\n\", 0, limit)\n    if split_at < 1000:\n        split_at = remaining.rfind(\" \", 0, limit)\n    if split_at < 1000:\n        split_at = limit\n\n    chunk = remaining[:split_at].strip()\n    if chunk:\n        chunks.append(chunk)\n    remaining = remaining[split_at:].strip()\n\nif remaining:\n    chunks.append(remaining)\n\nif not chunks:\n    chunks = [\"I could not produce a response.\"]\n\noutput = []\nfor index, chunk in enumerate(chunks, start=1):\n    prefix = \"\"\n    if len(chunks) > 1:\n        prefix = \"Part \" + str(index) + \"/\" + str(len(chunks)) + \"\\n\\n\"\n\n    output.append({\n        \"json\": {\n            **data,\n            \"telegram_chunk\": prefix + chunk,\n            \"chunk_index\": index,\n            \"chunk_count\": len(chunks)\n        }\n    })\n\nreturn output"
+      },
+      "id": "07efe07f-b801-4f6c-91d3-c71c4e30a572",
+      "name": "09 Prepare Telegram Message Chunks",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3920,
+        2528
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "9c4f83f6-542e-4820-a89c-ffd300f892b3",
+      "name": "10 Loop Over Message Chunks",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        4160,
+        2528
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('05 Restore Telegram Request Context').first().json.chat_id }}",
+        "text": "={{ $json.answer }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "c8028103-88ae-4778-8917-56ce404347b8",
+      "name": "11 Send Telegram Reply",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        4640,
+        2544
+      ],
+      "webhookId": "8e4452f2-71ad-4e87-9e60-74640faf3774",
+      "credentials": {
+        "telegramApi": {
+          "id": "09G3AzlZNfSiZVUf",
+          "name": "Telegram account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "language": "python",
+        "pythonCode": "output = []\n\nfor item in _items:\n    data = item.get(\"json\", {})\n    error = data.get(\"error\") or data.get(\"message\") if not data.get(\"result\") else \"\"\n\n    result = data.get(\"result\") or data\n    sent_message_id = \"\"\n    if isinstance(result, dict):\n        sent_message_id = str(result.get(\"message_id\") or \"\")\n\n    output.append({\n        \"json\": {\n            \"send_success\": bool(sent_message_id) and not error,\n            \"sent_message_id\": sent_message_id,\n            \"send_error\": str(error or \"\"),\n            \"chunk_index\": data.get(\"chunk_index\"),\n            \"chunk_count\": data.get(\"chunk_count\")\n        }\n    })\n\nreturn output"
+      },
+      "id": "c2a94fc9-69b7-49a0-9c44-f459065472bf",
+      "name": "12 Normalise Delivery Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4880,
+        2544
+      ]
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "delivery_results",
+        "options": {}
+      },
+      "id": "e4c76cba-b1d5-4394-8b4a-aa491439718e",
+      "name": "13 Aggregate Delivery Results",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        4400,
+        2256
+      ]
+    },
+    {
+      "parameters": {
+        "language": "pythonNative",
+        "pythonCode": "data = _items[0].get(\"json\", {})\nresults = data.get(\"delivery_results\") or []\n\nsent = []\nfailed = []\n\nfor result in results:\n    if not isinstance(result, dict):\n        continue\n    if result.get(\"send_success\"):\n        sent.append(result)\n    else:\n        failed.append(result)\n\nreturn [{\n    \"json\": {\n        \"delivery_status\": \"delivered\" if not failed else (\n            \"partially_delivered\" if sent else \"failed\"\n        ),\n        \"chunk_count\": len(results),\n        \"sent_chunk_count\": len(sent),\n        \"failed_chunk_count\": len(failed),\n        \"sent_messages\": sent,\n        \"failed_messages\": failed\n    }\n}]"
+      },
+      "id": "5dad4984-9967-4e39-b87b-8e2c626638a3",
+      "name": "14 Build Telegram Delivery Summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4640,
+        2256
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "0acf1ccd-b258-47f8-b3c6-c6ee72320d88",
+              "name": "telegram_user_id",
+              "value": "={{ $('05 Restore Telegram Request Context').first().json.telegram_user_id }}",
+              "type": "string"
+            },
+            {
+              "id": "674e9918-82dc-43a7-8b30-248d83ed8873",
+              "name": "chat_id",
+              "value": "={{ $('05 Restore Telegram Request Context').first().json.chat_id }}",
+              "type": "string"
+            },
+            {
+              "id": "6b7bc8e0-f495-4233-996e-7876e5bfec01",
+              "name": "telegram_message_id",
+              "value": "={{ $('05 Restore Telegram Request Context').first().json.telegram_message_id }}",
+              "type": "string"
+            },
+            {
+              "id": "76548254-f46e-418e-9437-5145b06c5dfd",
+              "name": "conversation_id",
+              "value": "={{ $('05 Restore Telegram Request Context').first().json.conversation_id }}",
+              "type": "string"
+            },
+            {
+              "id": "1cdd0a70-c556-4983-a00f-276169eb4e8d",
+              "name": "request_id",
+              "value": "={{ $('05 Restore Telegram Request Context').first().json.request_id }}",
+              "type": "string"
+            },
+            {
+              "id": "0921543c-2fbb-4733-a466-d2c8da95ec51",
+              "name": "query",
+              "value": "={{ $('05 Restore Telegram Request Context').first().json.query }}",
+              "type": "string"
+            },
+            {
+              "id": "2a899455-3e33-4cb2-b1b1-ada6cc27e00b",
+              "name": "access_level",
+              "value": "={{ $('05 Restore Telegram Request Context').first().json.access_level }}",
+              "type": "string"
+            },
+            {
+              "id": "411007e8-2e0e-43da-848a-08a14d1553cc",
+              "name": "orchestration_status",
+              "value": "={{ $('08 Call Boardroom Orchestrator').first().json.status || 'unknown' }}",
+              "type": "string"
+            },
+            {
+              "id": "f5035758-dddb-4da4-8f80-2d54e25dbedc",
+              "name": "orchestration_event_id",
+              "value": "={{ $('08 Call Boardroom Orchestrator').first().json.orchestration_event_id || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "31b8899f-6524-47ec-a9ef-6965b30e5e8a",
+              "name": "assistant_message_id",
+              "value": "={{ $('08 Call Boardroom Orchestrator').first().json.assistant_message_id || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "93ae44e5-5024-4a8d-9c07-9e19dffd303a",
+              "name": "delivery_status",
+              "value": "={{ $json.delivery_status }}",
+              "type": "string"
+            },
+            {
+              "id": "627a08c0-a037-4ed1-bb61-dd5f60083451",
+              "name": "chunk_count",
+              "value": "={{ $json.chunk_count }}",
+              "type": "number"
+            },
+            {
+              "id": "06d625f5-44a1-4b53-82b8-41b289d42968",
+              "name": "sent_chunk_count",
+              "value": "={{ $json.sent_chunk_count }}",
+              "type": "number"
+            },
+            {
+              "id": "6269c6f4-d170-467c-9227-62b9d57bd56c",
+              "name": "failed_chunk_count",
+              "value": "={{ $json.failed_chunk_count }}",
+              "type": "number"
+            },
+            {
+              "id": "27a93e06-20a9-44ef-afab-b9193d621f86",
+              "name": "sent_messages",
+              "value": "={{ $json.sent_messages }}",
+              "type": "array"
+            },
+            {
+              "id": "62cadf45-da29-4141-b7fa-a53a0afe572a",
+              "name": "failed_messages",
+              "value": "={{ $json.failed_messages }}",
+              "type": "array"
+            },
+            {
+              "id": "cfdbd552-5c93-438c-b1bc-b9578fd44136",
+              "name": "gateway_started_at",
+              "value": "={{ $('05 Restore Telegram Request Context').first().json.gateway_started_at }}",
+              "type": "string"
+            },
+            {
+              "id": "cd6e0b34-167f-44b2-8175-063c43730688",
+              "name": "gateway_completed_at",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "1ef19e1f-b86e-4e3d-ae1b-36f4dff4556a",
+      "name": "15 Restore Gateway Audit Context",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        4880,
+        2256
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO audit.telegram_gateway_events (\n    workflow_execution_id,\n    telegram_user_id,\n    chat_id,\n    telegram_message_id,\n    conversation_id,\n    request_id,\n    query_text,\n    access_level,\n    orchestration_status,\n    orchestration_event_id,\n    assistant_message_id,\n    delivery_status,\n    chunk_count,\n    sent_chunk_count,\n    failed_chunk_count,\n    sent_messages,\n    failed_messages,\n    started_at,\n    completed_at\n)\nVALUES (\n    $1,$2,$3,$4,$5,$6,$7,$8,$9,\n    NULLIF($10,'')::uuid,NULLIF($11,'')::uuid,$12,$13,$14,$15,\n    $16::jsonb,$17::jsonb,$18::timestamptz,$19::timestamptz\n)\nRETURNING telegram_gateway_event_id::text AS telegram_gateway_event_id;",
+        "options": {
+          "queryReplacement": "={{ [String($execution.id),String($json.telegram_user_id),String($json.chat_id),String($json.telegram_message_id),String($json.conversation_id),String($json.request_id),String($json.query),String($json.access_level),String($json.orchestration_status),String($json.orchestration_event_id || ''),String($json.assistant_message_id || ''),String($json.delivery_status),Number($json.chunk_count || 0),Number($json.sent_chunk_count || 0),Number($json.failed_chunk_count || 0),JSON.stringify($json.sent_messages || []),JSON.stringify($json.failed_messages || []),String($json.gateway_started_at),String($json.gateway_completed_at)] }}"
+        }
+      },
+      "id": "e8613e5d-4728-486e-91a9-ee387ecbe559",
+      "name": "16 Record Telegram Gateway Audit",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        5120,
+        2256
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "53aRDZcENaiCtRwT",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "02480cce-9a11-40c6-92cc-97a611f9e268",
+              "name": "success",
+              "value": "={{ $('15 Restore Gateway Audit Context').first().json.delivery_status === 'delivered' }}",
+              "type": "boolean"
+            },
+            {
+              "id": "1b90a57a-1bbe-4771-8b90-3ed76f42cc04",
+              "name": "status",
+              "value": "={{ $('15 Restore Gateway Audit Context').first().json.delivery_status }}",
+              "type": "string"
+            },
+            {
+              "id": "e0ccae02-873d-41a0-a2fc-e813b61fe6a9",
+              "name": "telegram_user_id",
+              "value": "={{ $('15 Restore Gateway Audit Context').first().json.telegram_user_id }}",
+              "type": "string"
+            },
+            {
+              "id": "74831ae0-3cc9-42ae-abcb-a739d3f250d8",
+              "name": "chat_id",
+              "value": "={{ $('15 Restore Gateway Audit Context').first().json.chat_id }}",
+              "type": "string"
+            },
+            {
+              "id": "c49a7f6f-0ff1-406b-bb4d-5e7c7d95306e",
+              "name": "conversation_id",
+              "value": "={{ $('15 Restore Gateway Audit Context').first().json.conversation_id }}",
+              "type": "string"
+            },
+            {
+              "id": "89092d1c-eb07-4924-9da6-44064b9d38f5",
+              "name": "request_id",
+              "value": "={{ $('15 Restore Gateway Audit Context').first().json.request_id }}",
+              "type": "string"
+            },
+            {
+              "id": "9015e36b-8380-4ffd-82e8-ff1f2dc2da5e",
+              "name": "orchestration_status",
+              "value": "={{ $('15 Restore Gateway Audit Context').first().json.orchestration_status }}",
+              "type": "string"
+            },
+            {
+              "id": "7e7a97f1-cc83-4c50-8334-79a9ebeac509",
+              "name": "chunk_count",
+              "value": "={{ $('15 Restore Gateway Audit Context').first().json.chunk_count }}",
+              "type": "number"
+            },
+            {
+              "id": "420cd374-7250-4e2d-a827-7a9f8b1f179f",
+              "name": "sent_chunk_count",
+              "value": "={{ $('15 Restore Gateway Audit Context').first().json.sent_chunk_count }}",
+              "type": "number"
+            },
+            {
+              "id": "5541c128-0bf9-42fa-bc44-b63490a13ada",
+              "name": "failed_chunk_count",
+              "value": "={{ $('15 Restore Gateway Audit Context').first().json.failed_chunk_count }}",
+              "type": "number"
+            },
+            {
+              "id": "3d8c7889-354b-4d9f-a020-57bd2b2cdf8a",
+              "name": "telegram_gateway_event_id",
+              "value": "={{ $json.telegram_gateway_event_id }}",
+              "type": "string"
+            },
+            {
+              "id": "f92281a4-e132-41cd-951f-c4218252cfc1",
+              "name": "completed_at",
+              "value": "={{ $('15 Restore Gateway Audit Context').first().json.gateway_completed_at }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "d22ee95c-f493-40f7-92f0-2dcc1399446f",
+      "name": "17 Return Telegram Gateway Result",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        5360,
+        2256
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Telegram Gateway — Fresh Overhaul\n\nAfter importing:\n1. Select Telegram credential on Nodes 01, 04A, 07A, 07B and 11.\n2. Select Postgres credential on Nodes 04B and 16.\n3. Node 08 → select Boardroom Orchestrator Fresh Overhaul.\n4. Activate only after the Telegram webhook is registered successfully.\n5. Add authorised users to boardroom.telegram_users.\n6. Unknown users default to active/internal in this template. Change the fallback in Node 05 if you prefer deny-by-default.\n7. Long answers are split into chunks below Telegram's message limit.\n8. No parse mode is used, avoiding Markdown/HTML escaping failures.",
+        "height": 420,
+        "width": 650
+      },
+      "id": "654b1b6a-f422-401d-95da-7bef268f61b1",
+      "name": "IMPORTANT — Configure After Import1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2016,
+        2016
+      ]
+    },
+    {
+      "parameters": {
+        "language": "pythonNative",
+        "pythonCode": "data = _items[0][\"json\"]\n\ntext = str(\n    data.get(\"reply_text\")\n    or data.get(\"answer\")\n    or data.get(\"formatted_answer\")\n    or \"\"\n).strip()\n\ntext = (\n    text\n    .replace(\"&\", \"&amp;\")\n    .replace(\"<\", \"&lt;\")\n    .replace(\">\", \"&gt;\")\n)\n\nif len(text) > 4000:\n    text = text[:3990].rstrip() + \"\\n\\n[Response truncated]\"\n\nreturn [{\n    \"json\": {\n        **data,\n        \"telegram_reply\": text\n    }\n}]"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4416,
+        2544
+      ],
+      "id": "502d61be-ecb5-489f-8ae9-c1858f1e7a5e",
+      "name": "10B Prepare Telegram-Safe Reply"
+    }
+  ],
+  "pinData": {
+    "01 Telegram Trigger": []
+  },
+  "connections": {
+    "01 Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "02 Extract Telegram Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "02 Extract Telegram Message": {
+      "main": [
+        [
+          {
+            "node": "03 Has Text Query?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "03 Has Text Query?": {
+      "main": [
+        [
+          {
+            "node": "04B Lookup Telegram User Access",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "04A Send Unsupported Message Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "04B Lookup Telegram User Access": {
+      "main": [
+        [
+          {
+            "node": "05 Restore Telegram Request Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "05 Restore Telegram Request Context": {
+      "main": [
+        [
+          {
+            "node": "06 Telegram User Active?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "06 Telegram User Active?": {
+      "main": [
+        [
+          {
+            "node": "07B Send Typing Action",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "07A Send Access Denied",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "07B Send Typing Action": {
+      "main": [
+        [
+          {
+            "node": "08 Call Boardroom Orchestrator",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "08 Call Boardroom Orchestrator": {
+      "main": [
+        [
+          {
+            "node": "09 Prepare Telegram Message Chunks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "09 Prepare Telegram Message Chunks": {
+      "main": [
+        [
+          {
+            "node": "10 Loop Over Message Chunks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "10 Loop Over Message Chunks": {
+      "main": [
+        [
+          {
+            "node": "13 Aggregate Delivery Results",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "10B Prepare Telegram-Safe Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "11 Send Telegram Reply": {
+      "main": [
+        [
+          {
+            "node": "12 Normalise Delivery Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "12 Normalise Delivery Result": {
+      "main": [
+        [
+          {
+            "node": "10 Loop Over Message Chunks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "13 Aggregate Delivery Results": {
+      "main": [
+        [
+          {
+            "node": "14 Build Telegram Delivery Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "14 Build Telegram Delivery Summary": {
+      "main": [
+        [
+          {
+            "node": "15 Restore Gateway Audit Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "15 Restore Gateway Audit Context": {
+      "main": [
+        [
+          {
+            "node": "16 Record Telegram Gateway Audit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "16 Record Telegram Gateway Audit": {
+      "main": [
+        [
+          {
+            "node": "17 Return Telegram Gateway Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "10B Prepare Telegram-Safe Reply": {
+      "main": [
+        [
+          {
+            "node": "11 Send Telegram Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "ba58add1-92c4-47c1-85b8-9d61a507c89c",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "eff66c94d0ff0939f7e18d28ae839efbb431bd10e25f5dc561ade42030466155"
+  },
+  "nodeGroups": [],
+  "id": "TwIUM5UEiFetY0wh",
+  "tags": []
+}
