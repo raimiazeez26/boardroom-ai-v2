@@ -772,25 +772,6 @@ Current limitations may include:
 
 ---
 
-## Pre-Publication Checklist
-
-- [ ] All workflow credentials have been removed from exported JSON files
-- [ ] No API keys or database URLs are committed
-- [ ] Google Drive folder IDs are stored in environment variables where possible
-- [ ] Test conversations use valid IDs
-- [ ] Document access levels are reviewed
-- [ ] Approved documents are clearly separated from drafts
-- [ ] Telegram parse mode is configured safely
-- [ ] Web API authentication is enabled
-- [ ] Rate limiting is enabled
-- [ ] Human-review routing is tested
-- [ ] Production Hardening tests pass
-- [ ] Audit tables are receiving events
-- [ ] Backup and recovery procedures are documented
-- [ ] Customer support escalation ownership is defined
-
----
-
 ## Example Requests
 
 ### Company Knowledge
@@ -852,9 +833,3 @@ Boardroom AI v2 is designed to reduce unsupported AI responses, but no AI system
 Company-critical answers should be based on current, approved documents and reviewed by authorised personnel when necessary.
 
 ---
-
-## Original Source Document
-
-The more technical original version of this document has been preserved in:
-
-- `README_Boardroom_AI_v2.md`
